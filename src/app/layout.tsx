@@ -8,30 +8,73 @@ import { isGoogleConfigured, usingFallbackSecret } from "@/lib/auth/google";
 import { corpusStats } from "@/lib/legal/retrieval";
 import { siteUrl } from "@/lib/site";
 
+const DESCRIPTION =
+  "Benchroom is a virtual moot court for Indian law students, lawyers and legal professionals. Argue landmark Indian judgments against an AI courtroom opponent and receive a detailed advocacy scorecard.";
+
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl()),
+  metadataBase: new URL(siteUrl),
   title: {
     default: "Benchroom — Practice the art of argument.",
     template: "%s · Benchroom",
   },
-  description:
-    "Benchroom is a virtual moot court for Indian law students, lawyers and legal professionals. Argue landmark Indian judgments against an AI courtroom opponent and receive a detailed advocacy scorecard.",
+  description: DESCRIPTION,
   applicationName: "Benchroom",
+  category: "education",
   keywords: [
     "moot court",
+    "moot court practice",
     "Indian law",
     "Supreme Court of India",
     "advocacy practice",
+    "AI moot court",
     "law students",
   ],
+  alternates: { canonical: "/" },
   openGraph: {
+    type: "website",
+    url: "/",
+    siteName: "Benchroom",
+    locale: "en_IN",
     title: "Benchroom — Practice the art of argument.",
     description:
       "Argue landmark Indian judgments against an AI courtroom opponent and receive a detailed advocacy scorecard.",
-    type: "website",
   },
+  twitter: {
+    card: "summary",
+    title: "Benchroom — Practice the art of argument.",
+    description:
+      "Argue landmark Indian judgments against an AI courtroom opponent and receive a detailed advocacy scorecard.",
+  },
+  verification: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
+    ? { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION }
+    : undefined,
   robots: { index: true, follow: true },
 };
+
+/** Structured data so search engines understand what Benchroom is. */
+const SITE_JSON_LD = JSON.stringify({
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": `${siteUrl}/#website`,
+      url: siteUrl,
+      name: "Benchroom",
+      description: DESCRIPTION,
+      inLanguage: "en-IN",
+    },
+    {
+      "@type": "SoftwareApplication",
+      name: "Benchroom",
+      url: siteUrl,
+      applicationCategory: "EducationalApplication",
+      operatingSystem: "Web",
+      description:
+        "Argue landmark Indian judgments against an AI courtroom opponent and receive a detailed advocacy scorecard.",
+      offers: { "@type": "Offer", price: "0", priceCurrency: "INR" },
+    },
+  ],
+});
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -77,6 +120,10 @@ export default async function RootLayout({
     <html lang="en-IN" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP }} />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: SITE_JSON_LD }}
+        />
       </head>
       <body className="min-h-dvh antialiased">
         <div className="court-backdrop" aria-hidden="true" />

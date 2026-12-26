@@ -1,18 +1,31 @@
 import type { MetadataRoute } from "next";
 import { siteUrl } from "@/lib/site";
 
+/**
+ * Crawler policy. Public marketing and practice surfaces are open; private,
+ * authenticated and per-room routes are excluded so search engines do not index
+ * somebody's session, dashboard or live moot room.
+ */
 export default function robots(): MetadataRoute.Robots {
-  const base = siteUrl();
   return {
     rules: [
-      // Private or per-user surfaces are kept out of the index.
       {
         userAgent: "*",
         allow: "/",
-        disallow: ["/dashboard", "/account", "/results", "/reset"],
+        disallow: [
+          "/api/",
+          "/courtroom",
+          "/account",
+          "/dashboard",
+          "/results",
+          "/reset",
+          "/signin",
+          "/signup",
+          "/live/",
+        ],
       },
     ],
-    sitemap: `${base}/sitemap.xml`,
-    host: base,
+    sitemap: `${siteUrl}/sitemap.xml`,
+    host: siteUrl,
   };
 }

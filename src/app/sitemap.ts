@@ -2,24 +2,24 @@ import type { MetadataRoute } from "next";
 import { CASES } from "@/lib/cases";
 import { siteUrl } from "@/lib/site";
 
-/** Public, indexable routes plus one entry per case in the library. */
+/** Public, indexable routes: the marketing pages plus every case in the library. */
 export default function sitemap(): MetadataRoute.Sitemap {
-  const base = siteUrl();
-  const lastModified = new Date();
+  const now = new Date();
 
-  const pages = ["", "/cases", "/practice", "/live", "/privacy"].map((route) => ({
-    url: `${base}${route}`,
-    lastModified,
-    changeFrequency: "weekly" as const,
-    priority: route === "" ? 1 : 0.7,
-  }));
+  const pages: MetadataRoute.Sitemap = [
+    { url: `${siteUrl}/`, lastModified: now, changeFrequency: "weekly", priority: 1 },
+    { url: `${siteUrl}/cases`, lastModified: now, changeFrequency: "weekly", priority: 0.8 },
+    { url: `${siteUrl}/practice`, lastModified: now, changeFrequency: "weekly", priority: 0.8 },
+    { url: `${siteUrl}/live`, lastModified: now, changeFrequency: "weekly", priority: 0.7 },
+    { url: `${siteUrl}/privacy`, lastModified: now, changeFrequency: "monthly", priority: 0.3 },
+  ];
 
-  const cases = CASES.map((c) => ({
-    url: `${base}/cases/${c.slug}`,
-    lastModified,
-    changeFrequency: "monthly" as const,
+  const casePages: MetadataRoute.Sitemap = CASES.map((c) => ({
+    url: `${siteUrl}/cases/${c.slug}`,
+    lastModified: now,
+    changeFrequency: "monthly",
     priority: 0.6,
   }));
 
-  return [...pages, ...cases];
+  return [...pages, ...casePages];
 }
