@@ -155,6 +155,274 @@ function pick<T>(options: T[], seed: string, salt: number): T {
 }
 
 /* ------------------------------------------------------------------ */
+/* Tone                                                                */
+/* ------------------------------------------------------------------ */
+
+/**
+ * The demo engine composes its turns, but it can still read a room. These
+ * patterns let it answer the practitioner's manner — discourtesy, frustration,
+ * a personal stake — the way an advocate or a judge actually would, instead of
+ * pressing on as though nothing had been said. They never invent law: the
+ * reaction is about conduct, and it always hands the practitioner back to the
+ * issue on the record.
+ */
+
+const ABUSE_RE =
+  /\b(idiot|imbecile|moron|stupid|dumb|fool|shut up|useless|worthless|incompetent|nonsense|rubbish|garbage|trash|loser|pathetic|clown|fraud|corrupt|bastard|damn|hell|shit|fuck\w*|screw you|piss off|bloody)\b/i;
+
+const PERSONAL_ATTACK_RE =
+  /\byou(?:'re| are| r)?\s+(?:just\s+|so\s+|a\s+|an\s+|such\s+)*(liar|corrupt|biased|useless|stupid|idiot|incompetent|fake|fraud|dumb|worthless|thief)\b/i;
+
+const HOSTILE_RE =
+  /\b(ridiculous|absurd|preposterous|outrageous|don'?t lecture|stop asking|you don'?t know|you are wrong|you'?re wrong|you have no idea|who do you think you are|don'?t waste|how dare you)\b/i;
+
+const FRUSTRATED_RE =
+  /\b(i (?:do not|don'?t) know|i give up|this is pointless|makes no sense|i can'?t (?:do this|continue|go on)|i am lost|so confusing|too confusing|help me|what do you want(?: from me)?|i am stuck|no idea what|i am (?:so )?confused)\b/i;
+
+const GRATEFUL_RE =
+  /\b(thank you|thanks|thankyou|grateful|kind of you|much appreciated|i appreciate (?:it|that))\b/i;
+
+const EMOTIONAL_RE =
+  /\b(i am (?:angry|upset|hurt|scared|worried|anxious|sad)|i'?m (?:angry|upset|hurt|scared|worried|anxious|sad)|it(?:'s| is) unfair|this is unfair|injustice|i feel|please understand|i beg you|my client is (?:suffering|in pain|dying)|this is personal)\b/i;
+
+const GRUDGE_RE =
+  /\b(personal|grudge|against me|you always|you never|you hate me|revenge|vendetta|my enemy|out to get me)\b/i;
+
+const SMALLTALK_RE =
+  /\b(hello|hi|hey|good morning|good afternoon|good evening|how are you|how'?s it going|who are you|what are you|are you (?:a )?(?:robot|ai|human|real)|what is your name|lol|haha|nice to meet you)\b/i;
+
+interface Tone {
+  abuse: boolean;
+  hostile: boolean;
+  smalltalk: boolean;
+  emotional: boolean;
+  frustrated: boolean;
+  grateful: boolean;
+}
+
+function detectTone(text: string): Tone {
+  const wordCount = text.trim().split(/\s+/).length;
+  const abuse = ABUSE_RE.test(text) || PERSONAL_ATTACK_RE.test(text);
+  const emotional = !abuse && (EMOTIONAL_RE.test(text) || GRUDGE_RE.test(text));
+  const frustrated = !abuse && !emotional && FRUSTRATED_RE.test(text);
+  const hostile = !abuse && HOSTILE_RE.test(text);
+  const grateful = !abuse && !emotional && GRATEFUL_RE.test(text);
+  const smalltalk =
+    !abuse &&
+    !hostile &&
+    wordCount <= 12 &&
+    SMALLTALK_RE.test(text) &&
+    !containsAny(text, REASONING_MARKERS) &&
+    extractProvisionCitations(text).length === 0;
+  return { abuse, hostile, smalltalk, emotional, frustrated, grateful };
+}
+
+/** A short, verbatim-feeling echo of the practitioner's own words. */
+function echoOf(text: string, maxWords = 6): string {
+  const words = normalise(text).split(" ").filter(Boolean);
+  const slice = words.slice(0, maxWords).join(" ");
+  return words.length > maxWords ? `${slice}…` : slice;
+}
+
+/* ------------------------------------------------------------------ */
+/* Reactions                                                           */
+/* ------------------------------------------------------------------ */
+
+type Reactor = (ctx: TurnContext, echo: string) => { say: string; label: string };
+
+const ABUSE_BENCH: Reactor[] = [
+  (ctx, echo) => ({
+    say: `Counsel, I will not have that language in this Court. You are an officer of the Court, and you will address the bench with respect. What you have just said — "${echo}" — does not advance your case one inch. We were on ${ctx.issueLabel}. Take a breath, and answer that.`,
+    label: "Rebuke discourteous conduct and return to the issue",
+  }),
+  (ctx) => ({
+    say: `That is quite enough of that. The Court is not interested in your temper; it is interested in your submissions. Return to ${ctx.issueLabel} and confine yourself to the record.`,
+    label: "Rebuke discourteous conduct and return to the issue",
+  }),
+  (ctx) => ({
+    say: `Counsel, you will conduct yourself properly here. I have heard the words and I have noted them; they will do you no good. Now, once more: what is your answer on ${ctx.issueLabel}?`,
+    label: "Rebuke discourteous conduct and return to the issue",
+  }),
+];
+
+const ABUSE_OPPOSING: Reactor[] = [
+  (ctx, echo) => ({
+    say: `My learned friend mistakes volume for argument. I will say this once: what you just said — "${echo}" — is not a submission, and the Court will treat it as it deserves. Answer on ${ctx.issueLabel}, if you can.`,
+    label: "Meet the discourtesy and press the issue",
+  }),
+  (ctx) => ({
+    say: `I have been called worse in this Court, and by better advocates. If that is the best my learned friend can do, the Court may draw its own conclusion. I leave the insult where it lies and repeat my question on ${ctx.issueLabel}.`,
+    label: "Meet the discourtesy and press the issue",
+  }),
+  (ctx) => ({
+    say: `My learned friend's temper is not a submission, and I will not be drawn into it. We are here for one question: ${ctx.issueLabel}. Do you have an answer, or shall I take the silence as one?`,
+    label: "Meet the discourtesy and press the issue",
+  }),
+];
+
+const HOSTILE_BENCH: Reactor[] = [
+  (ctx) => ({
+    say: `Counsel, that tone will not serve you. I will ask once more, calmly: on ${ctx.issueLabel}, what is your submission?`,
+    label: "Keep the temperature down and press the issue",
+  }),
+  (ctx) => ({
+    say: `I will overlook the manner and keep to the matter. ${ctx.issueLabel} — answer me straight.`,
+    label: "Keep the temperature down and press the issue",
+  }),
+  (ctx) => ({
+    say: `You may think that heat is persuasion. It is not. On ${ctx.issueLabel}, what exactly are you asking the Court to accept?`,
+    label: "Keep the temperature down and press the issue",
+  }),
+];
+
+const HOSTILE_OPPOSING: Reactor[] = [
+  (ctx) => ({
+    say: `My learned friend protests loudly and says little. On ${ctx.issueLabel}, the Court is still waiting.`,
+    label: "Meet the tone and press the issue",
+  }),
+  (ctx) => ({
+    say: `Strong words, counsel. Now let us have a strong argument on ${ctx.issueLabel}.`,
+    label: "Meet the tone and press the issue",
+  }),
+  (ctx) => ({
+    say: `I will not take the bait, and the Court will not take the tone. ${ctx.issueLabel} — your answer.`,
+    label: "Meet the tone and press the issue",
+  }),
+];
+
+const SMALLTALK_BENCH: Reactor[] = [
+  (ctx) => ({
+    say: `Counsel, the courtesies are for before the Court sits. We are in session. Address me on ${ctx.issueLabel}.`,
+    label: "Recall counsel to the business of the court",
+  }),
+  (ctx) => ({
+    say: `We are not here to discuss me, counsel. We are here to decide ${ctx.issueLabel}. Begin.`,
+    label: "Recall counsel to the business of the court",
+  }),
+  (ctx) => ({
+    say: `Save the pleasantries; they will not decide this case. The question before you is ${ctx.issueLabel}.`,
+    label: "Recall counsel to the business of the court",
+  }),
+];
+
+const SMALLTALK_OPPOSING: Reactor[] = [
+  (ctx) => ({
+    say: `We are not here to chat, my learned friend. You have a case to make — kindly make it. On ${ctx.issueLabel}, what is your answer?`,
+    label: "Recall counsel to the business of the court",
+  }),
+  (ctx) => ({
+    say: `I did not come to this Court for a conversation. The record, counsel: ${ctx.issueLabel}.`,
+    label: "Recall counsel to the business of the court",
+  }),
+  (ctx) => ({
+    say: `Charm will not carry your case. The question is ${ctx.issueLabel} — meet it.`,
+    label: "Recall counsel to the business of the court",
+  }),
+];
+
+const EMOTION_BENCH: Reactor[] = [
+  (ctx) => ({
+    say: `I hear you, counsel, and I do not doubt that this weighs on you. But a courtroom answers to the law, not to the feeling. Show me where the law takes your side on ${ctx.issueLabel}.`,
+    label: "Acknowledge the strain and return to the law",
+  }),
+  (ctx) => ({
+    say: `Whatever lies behind this for you, the Court can only act on the record. Put the feeling to one side for a moment, and take me to the provision behind ${ctx.issueLabel}.`,
+    label: "Acknowledge the strain and return to the law",
+  }),
+  (ctx) => ({
+    say: `I understand that this matters to you personally. It matters to the Court too — which is exactly why it must be argued, and not merely felt. On ${ctx.issueLabel}, what is your submission?`,
+    label: "Acknowledge the strain and return to the law",
+  }),
+];
+
+const EMOTION_OPPOSING: Reactor[] = [
+  (ctx) => ({
+    say: `I accept that this is personal to you. It is not, however, an argument. The law does not bend to a grievance, and the Court will not follow one. Meet the point on ${ctx.issueLabel}.`,
+    label: "Refuse the grievance as a submission and press the issue",
+  }),
+  (ctx) => ({
+    say: `Your feeling is real; your submission, so far, is not. On ${ctx.issueLabel}, do you have anything the Court can act on?`,
+    label: "Refuse the grievance as a submission and press the issue",
+  }),
+  (ctx) => ({
+    say: `If this is a grudge, my learned friend has come to the wrong forum. This is a court of law. Answer on ${ctx.issueLabel}.`,
+    label: "Refuse the grievance as a submission and press the issue",
+  }),
+];
+
+const FRUSTRATION_BENCH: Reactor[] = [
+  (ctx) => ({
+    say: `Do not lose your footing, counsel. Take it slowly. The question is narrow: ${ctx.issueLabel}. Answer that one thing first, and the rest will follow.`,
+    label: "Steady counsel and narrow the question",
+  }),
+  (ctx) => ({
+    say: `This is not a trap, and there is no hidden answer. Take me to the provision and to the test — begin with ${ctx.issueLabel}.`,
+    label: "Steady counsel and narrow the question",
+  }),
+  (ctx) => ({
+    say: `Then I will make it simpler. Forget the rest of it for now. ${ctx.issueLabel} — what is the one sentence you want the Court to accept?`,
+    label: "Steady counsel and narrow the question",
+  }),
+];
+
+const FRUSTRATION_OPPOSING: Reactor[] = [
+  (ctx) => ({
+    say: `My learned friend need not despair, but nor can he leave the question unanswered. On ${ctx.issueLabel}, take your best point and put it.`,
+    label: "Press the issue without relenting",
+  }),
+  (ctx) => ({
+    say: `If the argument is difficult, that is because it is weak — not because I have been unfair. Try it again on ${ctx.issueLabel}.`,
+    label: "Press the issue without relenting",
+  }),
+  (ctx) => ({
+    say: `I am not here to trap you; I am here to test you. So test yourself on ${ctx.issueLabel}, and tell the Court what you have.`,
+    label: "Press the issue without relenting",
+  }),
+];
+
+const GRATITUDE_BENCH: Reactor[] = [
+  (ctx) => ({
+    say: `Noted, counsel. Now, to the substance: ${ctx.issueLabel}.`,
+    label: "Acknowledge and return to the issue",
+  }),
+  (ctx) => ({
+    say: `The courtesy is appreciated and unnecessary. To the point — ${ctx.issueLabel}.`,
+    label: "Acknowledge and return to the issue",
+  }),
+  (ctx) => ({
+    say: `You are welcome. But the Court still needs your answer on ${ctx.issueLabel}.`,
+    label: "Acknowledge and return to the issue",
+  }),
+];
+
+const GRATITUDE_OPPOSING: Reactor[] = [
+  (ctx) => ({
+    say: `My learned friend is most generous. I will not mistake courtesy for concession. On ${ctx.issueLabel}, we were not finished.`,
+    label: "Acknowledge and return to the issue",
+  }),
+  (ctx) => ({
+    say: `I am glad we agree on something. We do not agree on ${ctx.issueLabel}, so let us return there.`,
+    label: "Acknowledge and return to the issue",
+  }),
+  (ctx) => ({
+    say: `Kind words, counsel, and noted. Now your answer on ${ctx.issueLabel}.`,
+    label: "Acknowledge and return to the issue",
+  }),
+];
+
+function benchOrOpposing(aiRole: AiRole) {
+  return aiRole === "opposing-counsel"
+    ? { bench: false as const }
+    : { bench: true as const };
+}
+
+function react(bank: { bench: Reactor[]; opposing: Reactor[] }, aiRole: AiRole, ctx: TurnContext, echo: string, seed: string) {
+  const { bench } = benchOrOpposing(aiRole);
+  const reactor = pick(bench ? bank.bench : bank.opposing, seed, 11);
+  return reactor(ctx, echo);
+}
+
+/* ------------------------------------------------------------------ */
 /* Composition                                                         */
 /* ------------------------------------------------------------------ */
 
@@ -373,7 +641,44 @@ export function demoTurn(input: EngineTurnInput): EngineTurnOutput {
     };
   }
 
-  // 2. Judge asking for the provision, where counsel has argued without one.
+  // 2. Read the room. Before the engine presses on the merits, it answers the
+  //    practitioner's manner the way a person would — discourtesy, a personal
+  //    stake, a plain plea for help. Abuse and grievance always draw a response;
+  //    milder hostility only displaces a real argument when nothing substantive
+  //    was put. This never invents law: each reaction hands counsel back to the
+  //    issue on the record.
+  const tone = detectTone(userText);
+  const substantive =
+    cited.length > 0 ||
+    (containsAny(userText, REASONING_MARKERS) && userText.trim().split(/\s+/).length > 25);
+
+  const toneBank = tone.abuse
+    ? { bench: ABUSE_BENCH, opposing: ABUSE_OPPOSING }
+    : tone.emotional
+      ? { bench: EMOTION_BENCH, opposing: EMOTION_OPPOSING }
+      : tone.smalltalk
+        ? { bench: SMALLTALK_BENCH, opposing: SMALLTALK_OPPOSING }
+        : tone.grateful && !substantive
+          ? { bench: GRATITUDE_BENCH, opposing: GRATITUDE_OPPOSING }
+          : tone.hostile && !substantive
+            ? { bench: HOSTILE_BENCH, opposing: HOSTILE_OPPOSING }
+            : tone.frustrated && !substantive
+              ? { bench: FRUSTRATION_BENCH, opposing: FRUSTRATION_OPPOSING }
+              : null;
+
+  if (toneBank) {
+    const reaction = react(toneBank, aiRole, ctx, echoOf(userText), seed);
+    questionsAsked.push(reaction.label);
+    return {
+      say: reaction.say,
+      uncertainty: null,
+      questionsAsked,
+      provisionsEngaged: coveredNow,
+      coveredIssueIds,
+    };
+  }
+
+  // 3. Judge asking for the provision, where counsel has argued without one.
   if (
     (aiRole === "presiding-judge" || aiRole === "judicial-bench" || aiRole === "full-courtroom") &&
     cited.length === 0 &&
@@ -390,7 +695,7 @@ export function demoTurn(input: EngineTurnInput): EngineTurnOutput {
     };
   }
 
-  // 3. The practitioner conceded a point: hold them to it.
+  // 4. The practitioner conceded a point: hold them to it.
   if (conceded) {
     const move = aiRole === "opposing-counsel"
       ? "I am grateful for the concession, and I will hold my learned friend to it."
@@ -408,7 +713,7 @@ export function demoTurn(input: EngineTurnInput): EngineTurnOutput {
     };
   }
 
-  // 4. No reasoning offered on a long turn.
+  // 5. No reasoning offered on a long turn.
   if (noReasoning) {
     const q = JUDGE_QUESTIONS[1](c, ctx);
     questionsAsked.push(q.label);
@@ -425,7 +730,7 @@ export function demoTurn(input: EngineTurnInput): EngineTurnOutput {
     };
   }
 
-  // 5. A shift in the ground, if one is visible.
+  // 6. A shift in the ground, if one is visible.
   if (shiftedGround) {
     const q = OPPOSING_MOVES[4](c, ctx, seed);
     questionsAsked.push(q.label);
@@ -438,7 +743,7 @@ export function demoTurn(input: EngineTurnInput): EngineTurnOutput {
     };
   }
 
-  // 6. Everything else: vary by role and by what the practitioner actually did.
+  // 7. Everything else: vary by role and by what the practitioner actually did.
   const judgeBank = factAnchorUsed ? JUDGE_QUESTIONS : [JUDGE_QUESTIONS[2], JUDGE_QUESTIONS[4], JUDGE_QUESTIONS[0]];
   const opposingBank = factAnchorUsed ? [OPPOSING_MOVES[0], OPPOSING_MOVES[1]] : OPPOSING_MOVES;
 

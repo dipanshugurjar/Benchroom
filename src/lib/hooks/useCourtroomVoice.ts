@@ -16,6 +16,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
  * button to press. Speech is paused while the AI is speaking so the microphone
  * does not transcribe the AI's own voice; the practitioner can interrupt
  * explicitly, which clears playback and resumes listening immediately.
+ *
+ * Playback is delivered sentence by sentence rather than as one flat block: each
+ * segment gets its own pace and pitch (questions lift, emphatic clauses slow a
+ * touch) with a short breath between them, which is what makes the bench sound
+ * like a person speaking instead of a screen reader.
  */
 
 interface RecognitionResultLike {
@@ -57,10 +62,13 @@ type SpeechWindow = Window & {
 export const SILENCE_WINDOW_MS = 1200;
 
 /** Playback pace. Slightly above the browser default, which reads as sluggish. */
-export const DEFAULT_SPEECH_RATE = 1.15;
+export const DEFAULT_SPEECH_RATE = 1.2;
 
-const PREFERRED_VOICE = /natural|neural|online|google|siri/i;
-const DISCOURAGED_VOICE = /compact|espeak|robot/i;
+const PREFERRED_VOICE =
+  /natural|neural|online|google|siri|samantha|daniel|karen|moira|tessa|serena|rishi|veena|lekha|heera|ravi/i;
+/** macOS ships novelty voices (Zarvox, Bubbles…) that read as a joke, never a bench. */
+const DISCOURAGED_VOICE =
+  /compact|espeak|robot|albert|fred|zarvox|bells|boing|bubbles|cellos|jester|junior|organ|superstar|trinoids|whisper|wobble|bahh|good news|bad news|kathy|ralph|hysterical|bruce|agnes|princess|deranged/i;
 
 /** Ranking used to pick a sensible default voice on this device. */
 function scoreVoice(voice: SpeechSynthesisVoice): number {
@@ -89,6 +97,105 @@ function pickBestVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | n
   return best;
 }
 
+/* -------------------------------------------------------------------- */
+/* Prosody — turning a paragraph into something a person would say        */
+/* -------------------------------------------------------------------- */
+
+export interface SpeechSegment {
+  text: string;
+  rate: number;
+  pitch: number;
+  /** Natural breath to leave before the next segment. */
+  pauseAfterMs: number;
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+/** Splits text into sentences, breaking very long ones at clause boundaries. */
+export function splitForSpeech(text: string): string[] {
+  const clean = text.replace(/\s+/g, " ").trim();
+  if (!clean) return [];
+
+  const sentences: string[] = [];
+  let start = 0;
+  for (let i = 0; i < clean.length; i += 1) {
+    const ch = clean[i];
+    if (ch !== "." && ch !== "!" && ch !== "?" && ch !== "\u2026") continue;
+    const next = clean[i + 1];
+    // Only end a sentence at a terminator followed by a break, not at "19.1".
+    if (next !== undefined && next !== " ") continue;
+    const piece = clean.slice(start, i + 1).trim();
+    if (piece) sentences.push(piece);
+    start = i + 1;
+  }
+  const tail = clean.slice(start).trim();
+  if (tail) sentences.push(tail);
+
+  const segments: string[] = [];
+  for (const sentence of sentences.length ? sentences : [clean]) {
+    if (sentence.length <= 110) {
+      segments.push(sentence);
+      continue;
+    }
+    let current = "";
+    for (const clause of sentence.split(/(?<=[,;:]\s)|(?<=—\s)|(?<=–\s)/)) {
+      if (current && `${current} ${clause}`.trim().length > 110) {
+        segments.push(current.trim());
+        current = clause;
+      } else {
+        current = `${current} ${clause}`;
+      }
+    }
+    if (current.trim()) segments.push(current.trim());
+  }
+  return segments;
+}
+
+/** Gives each segment a delivery that follows the shape of the sentence. */
+export function prosodyFor(
+  segment: string,
+  index: number,
+  total: number,
+  baseRate: number,
+): SpeechSegment {
+  const isQuestion = /\?\s*$/.test(segment);
+  const isExclamation = /!\s*$/.test(segment);
+  const hasEmphasis =
+    /\b(never|must|only|cannot|no|not|however|nevertheless|indeed|surely|fatal|fails?|entirely)\b/i.test(
+      segment,
+    );
+
+  let rate = baseRate;
+  let pitch = 1;
+
+  if (isQuestion) pitch = 1.08;
+  if (isExclamation) {
+    pitch = 1.1;
+    rate = baseRate * 1.05;
+  }
+  if (hasEmphasis) {
+    pitch -= 0.03;
+    rate *= 0.98;
+  }
+  if (index === total - 1 && total > 1) rate *= 0.97;
+
+  // A faint drift so successive sentences are not metronomic.
+  pitch += ((index % 3) - 1) * 0.02;
+
+  const commaBreaks = (segment.match(/[,;:—–]/g) ?? []).length;
+  const pauseAfterMs =
+    (isQuestion ? 320 : isExclamation ? 280 : 230) + Math.min(commaBreaks, 3) * 35;
+
+  return {
+    text: segment,
+    rate: clamp(rate, 0.7, 1.6),
+    pitch: clamp(pitch, 0.6, 1.6),
+    pauseAfterMs,
+  };
+}
+
 export interface UtteranceEvent {
   text: string;
   /** First speech activity to last speech activity in this turn. */
@@ -106,6 +213,8 @@ export interface CourtroomVoice {
   supported: boolean;
   listening: boolean;
   speaking: boolean;
+  /** True once any utterance has actually begun playing on this device. */
+  hasSpoken: boolean;
   interim: string;
   level: number;
   error: string | null;
@@ -122,6 +231,8 @@ export interface CourtroomVoice {
   rate: number;
   setRate: (rate: number) => void;
   interrupt: () => void;
+  /** Must be called from a user gesture; unlocks audio on mobile Safari. */
+  unlock: () => void;
   speak: (text: string, onDone?: () => void) => void;
   stopSpeaking: () => void;
   finalizeNow: () => void;
@@ -147,6 +258,8 @@ export function useCourtroomVoice({
   const [supported, setSupported] = useState(false);
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  /** True once any utterance has actually begun playing on this device. */
+  const [hasSpoken, setHasSpoken] = useState(false);
   const [interim, setInterim] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [level, setLevel] = useState(0);
@@ -167,6 +280,11 @@ export function useCourtroomVoice({
   const onUtteranceRef = useRef(onUtterance);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
   const guardRef = useRef<number | null>(null);
+  const pauseRef = useRef<number | null>(null);
+  /** Bumped on every new utterance or interruption to abandon stale sequences. */
+  const seqRef = useRef(0);
+  /** Set once the synthesiser has been started from a user gesture. */
+  const unlockedRef = useRef(false);
   const voiceURIRef = useRef<string | null>(null);
   const rateRef = useRef(DEFAULT_SPEECH_RATE);
 
@@ -212,6 +330,61 @@ export function useCourtroomVoice({
     synth.addEventListener?.("voiceschanged", load);
     return () => synth.removeEventListener?.("voiceschanged", load);
   }, []);
+
+  /* ---------------------------------------------------------------- */
+  /* Playback unlock                                                   */
+  /* ---------------------------------------------------------------- */
+
+  /**
+   * Mobile Safari (and some Android browsers) will not speak until the
+   * synthesiser has been started once from a real user gesture, and it only
+   * populates getVoices() after that first start. Priming with a silent
+   * utterance on the first interaction satisfies both — and because it runs
+   * inside the gesture, the browser allows it.
+   */
+  const unlock = useCallback(() => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    const synth = window.speechSynthesis;
+    try {
+      synth.resume(); // a prior cancel() can leave mobile Safari stuck paused
+    } catch {
+      /* not paused */
+    }
+    if (unlockedRef.current) return;
+    unlockedRef.current = true;
+    try {
+      const prime = new SpeechSynthesisUtterance(" ");
+      prime.volume = 0;
+      prime.rate = 1;
+      synth.speak(prime);
+    } catch {
+      /* the synthesiser refused the priming utterance */
+    }
+    // The voice list is only reliable after that first utterance.
+    window.setTimeout(() => {
+      const list = synth.getVoices();
+      if (!list.length) return;
+      setVoices(list.map((v) => ({ uri: v.voiceURI, label: `${v.name} · ${v.lang}` })));
+      setVoiceURI((current) => {
+        if (current && list.some((v) => v.voiceURI === current)) return current;
+        const best = pickBestVoice(list);
+        return best ? best.voiceURI : current;
+      });
+    }, 150);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    const handler = () => unlock();
+    window.addEventListener("pointerdown", handler, true);
+    window.addEventListener("touchend", handler, true);
+    window.addEventListener("keydown", handler, true);
+    return () => {
+      window.removeEventListener("pointerdown", handler, true);
+      window.removeEventListener("touchend", handler, true);
+      window.removeEventListener("keydown", handler, true);
+    };
+  }, [unlock]);
 
   /* ---------------------------------------------------------------- */
   /* Turn finalisation                                                 */
@@ -477,9 +650,14 @@ export function useCourtroomVoice({
 
   const stopSpeaking = useCallback(() => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    seqRef.current += 1;
     if (guardRef.current !== null) {
       window.clearTimeout(guardRef.current);
       guardRef.current = null;
+    }
+    if (pauseRef.current !== null) {
+      window.clearTimeout(pauseRef.current);
+      pauseRef.current = null;
     }
     window.speechSynthesis.cancel();
     utteranceRef.current = null;
@@ -493,23 +671,26 @@ export function useCourtroomVoice({
     }
     const synth = window.speechSynthesis;
     synth.cancel();
+    try {
+      synth.resume(); // guard against the mobile "stuck paused" state
+    } catch {
+      /* not paused */
+    }
     if (guardRef.current !== null) {
       window.clearTimeout(guardRef.current);
       guardRef.current = null;
     }
-
-    const utterance = new SpeechSynthesisUtterance(text);
-    const list = synth.getVoices();
-    const chosen =
-      list.find((v) => v.voiceURI === voiceURIRef.current) ?? pickBestVoice(list);
-    if (chosen) {
-      utterance.voice = chosen;
-      utterance.lang = chosen.lang;
-    } else {
-      utterance.lang = "en-IN";
+    if (pauseRef.current !== null) {
+      window.clearTimeout(pauseRef.current);
+      pauseRef.current = null;
     }
-    utterance.rate = rateRef.current;
-    utterance.pitch = 1;
+
+    const segments = splitForSpeech(text).map((s, i, all) =>
+      prosodyFor(s, i, all.length, rateRef.current),
+    );
+
+    seqRef.current += 1;
+    const seq = seqRef.current;
 
     let started = false;
     let finished = false;
@@ -520,17 +701,14 @@ export function useCourtroomVoice({
         window.clearTimeout(guardRef.current);
         guardRef.current = null;
       }
+      if (pauseRef.current !== null) {
+        window.clearTimeout(pauseRef.current);
+        pauseRef.current = null;
+      }
       setSpeaking(false);
       utteranceRef.current = null;
       onDone?.();
     };
-
-    utterance.onstart = () => {
-      started = true;
-      setSpeaking(true);
-    };
-    utterance.onend = finish;
-    utterance.onerror = finish;
 
     // Some browsers silently refuse to speak before a user gesture. If playback
     // never begins, release the turn instead of holding the microphone hostage.
@@ -538,13 +716,70 @@ export function useCourtroomVoice({
       if (!started) finish();
     }, 3000);
 
-    utteranceRef.current = utterance;
-    synth.speak(utterance);
+    let index = 0;
+    const speakNext = () => {
+      if (seq !== seqRef.current || finished) return;
+      const segment = segments[index];
+      if (!segment) {
+        finish();
+        return;
+      }
+
+      const utterance = new SpeechSynthesisUtterance(segment.text);
+      const list = synth.getVoices();
+      const chosen =
+        list.find((v) => v.voiceURI === voiceURIRef.current) ?? pickBestVoice(list);
+      if (chosen) {
+        utterance.voice = chosen;
+        utterance.lang = chosen.lang;
+      } else {
+        utterance.lang = "en-IN";
+      }
+      utterance.rate = segment.rate;
+      utterance.pitch = segment.pitch;
+      utterance.volume = 1;
+
+      const advance = () => {
+        index += 1;
+        if (index >= segments.length) {
+          finish();
+          return;
+        }
+        pauseRef.current = window.setTimeout(() => {
+          pauseRef.current = null;
+          speakNext();
+        }, segment.pauseAfterMs);
+      };
+
+      utterance.onstart = () => {
+        started = true;
+        setSpeaking(true);
+        setHasSpoken(true);
+      };
+      utterance.onend = () => {
+        if (seq !== seqRef.current || finished) return;
+        advance();
+      };
+      utterance.onerror = () => {
+        if (seq !== seqRef.current || finished) return;
+        // Skip a failed segment rather than abandoning the whole turn.
+        advance();
+      };
+
+      utteranceRef.current = utterance;
+      synth.speak(utterance);
+    };
+
+    // Mobile Safari can swallow an utterance queued in the same tick as
+    // cancel(); let the speech queue settle before the first segment.
+    window.setTimeout(speakNext, 0);
   }, []);
 
   useEffect(() => {
     return () => {
+      seqRef.current += 1;
       if (guardRef.current !== null) window.clearTimeout(guardRef.current);
+      if (pauseRef.current !== null) window.clearTimeout(pauseRef.current);
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();
       }
@@ -558,6 +793,7 @@ export function useCourtroomVoice({
     supported,
     listening,
     speaking,
+    hasSpoken,
     interim,
     level,
     error,
@@ -571,6 +807,7 @@ export function useCourtroomVoice({
     rate,
     setRate,
     interrupt: stopSpeaking,
+    unlock,
     speak,
     stopSpeaking,
     finalizeNow: flush,

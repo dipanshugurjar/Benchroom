@@ -6,8 +6,10 @@ import { describeProvider } from "@/lib/ai/provider";
 import { describeStorage } from "@/lib/db";
 import { isGoogleConfigured, usingFallbackSecret } from "@/lib/auth/google";
 import { corpusStats } from "@/lib/legal/retrieval";
+import { siteUrl } from "@/lib/site";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl()),
   title: {
     default: "Benchroom — Practice the art of argument.",
     template: "%s · Benchroom",

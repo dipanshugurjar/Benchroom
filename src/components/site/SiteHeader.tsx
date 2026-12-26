@@ -20,6 +20,7 @@ import { cn, initials } from "@/lib/utils";
 const NAV = [
   { href: "/cases", label: "Case Library" },
   { href: "/practice", label: "Practice" },
+  { href: "/live", label: "Live 1v1" },
   { href: "/dashboard", label: "Performance" },
 ];
 
@@ -179,10 +180,9 @@ export function SiteHeader() {
     href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 
   return (
-    <header className="sticky top-0 z-40">
-      <div className="glass-strong sheen border-x-0 border-t-0">
-        <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-4 px-4 sm:px-6">
-          <Link href="/" aria-label="Benchroom home" className="shrink-0">
+    <header className="sticky top-0 z-40 px-4 pt-3 sm:px-6 sm:pt-4">
+      <div className="glass-strong mx-auto flex h-14 w-full max-w-6xl items-center gap-4 rounded-full px-4 sm:h-16 sm:px-5">
+        <Link href="/" aria-label="Benchroom home" className="shrink-0">
             <Logo compact />
           </Link>
 
@@ -244,13 +244,12 @@ export function SiteHeader() {
               )}
             </Button>
           </div>
-        </div>
       </div>
 
       {mobileOpen ? (
         <div
           id="mobile-nav"
-          className="glass-strong animate-fade border-x-0 md:hidden"
+          className="glass-strong animate-fade mx-auto mt-2 w-full max-w-6xl overflow-hidden rounded-3xl md:hidden"
         >
           <nav aria-label="Mobile" className="mx-auto flex w-full max-w-6xl flex-col gap-1 px-4 py-3">
             {NAV.map((item) => (

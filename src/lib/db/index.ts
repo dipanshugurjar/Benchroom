@@ -25,7 +25,9 @@ export type Collection =
   | "bookmarks"
   | "moot_sessions"
   | "turns"
-  | "scorecards";
+  | "scorecards"
+  | "live_rooms"
+  | "live_messages";
 
 export const COLLECTIONS: Collection[] = [
   "users",
@@ -35,6 +37,8 @@ export const COLLECTIONS: Collection[] = [
   "moot_sessions",
   "turns",
   "scorecards",
+  "live_rooms",
+  "live_messages",
 ];
 
 /** Every stored document is addressable by a string identifier. */

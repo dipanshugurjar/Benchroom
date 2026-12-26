@@ -368,3 +368,127 @@ export interface PasswordResetRecord {
   expiresAt: string;
   usedAt?: string;
 }
+
+/* ------------------------------------------------------------------ */
+/* Live 1v1 moots                                                      */
+/* ------------------------------------------------------------------ */
+
+export const LIVE_SIDES = ["petitioner", "respondent"] as const;
+export type LiveSide = (typeof LIVE_SIDES)[number];
+
+export const LIVE_SIDE_LABELS: Record<LiveSide, string> = {
+  petitioner: "Petitioner / Appellant",
+  respondent: "Respondent",
+};
+
+export const LIVE_SIDE_SHORT: Record<LiveSide, string> = {
+  petitioner: "Petitioner",
+  respondent: "Respondent",
+};
+
+export type LiveTopicKind = "case" | "custom";
+
+export interface LiveTopic {
+  kind: LiveTopicKind;
+  /** Present when kind is "case". */
+  caseSlug?: string;
+  /** The free-text statement debated when kind is "custom". */
+  custom?: string;
+  /** Title shown in the lobby and the room header. */
+  title: string;
+}
+
+export interface LiveParticipant {
+  id: string;
+  /** Proves the holder owns this seat. Never sent to other clients. */
+  secret: string;
+  name: string;
+  side: LiveSide;
+  isHost: boolean;
+  joinedAt: string;
+  /** Last poll from this participant; drives the online indicator. */
+  lastSeen: string;
+  micOn: boolean;
+  cameraOn: boolean;
+}
+
+/** A participant as seen by the other side — the secret is stripped. */
+export interface PublicLiveParticipant {
+  id: string;
+  name: string;
+  side: LiveSide;
+  isHost: boolean;
+  micOn: boolean;
+  cameraOn: boolean;
+  online: boolean;
+}
+
+export type LiveRoomStatus = "waiting" | "live" | "ended";
+export type LiveRoomVisibility = "public" | "private";
+
+export interface LiveRoom {
+  id: string;
+  topic: LiveTopic;
+  status: LiveRoomStatus;
+  visibility: LiveRoomVisibility;
+  hostId: string;
+  participants: LiveParticipant[];
+  coveredIssueIds: string[];
+  /** Set once the bench has delivered its ruling. */
+  ruling?: string;
+  engine: "live" | "demo";
+  createdAt: string;
+  updatedAt: string;
+  endedAt?: string;
+}
+
+export type LiveMessageKind = "chat" | "submission" | "judge" | "system";
+
+export interface LiveMessage {
+  id: string;
+  roomId: string;
+  /** Monotonic per-room position, used as the polling cursor. */
+  index: number;
+  /** Participant id, or "bench" for the AI judge and "system" for notices. */
+  authorId: string;
+  authorLabel: string;
+  side?: LiveSide;
+  role: "user" | "assistant" | "system";
+  kind: LiveMessageKind;
+  text: string;
+  createdAt: string;
+}
+
+export interface PublicLiveRoom {
+  id: string;
+  topic: LiveTopic;
+  status: LiveRoomStatus;
+  visibility: LiveRoomVisibility;
+  hostId: string;
+  participants: PublicLiveParticipant[];
+  /** Sides still free to claim. */
+  openSeats: LiveSide[];
+  engine: "live" | "demo";
+  createdAt: string;
+  updatedAt: string;
+  endedAt?: string;
+  ruling?: string;
+}
+
+/** Credentials handed to a client when it takes a seat. */
+export interface LiveSeat {
+  participantId: string;
+  secret: string;
+}
+
+/** A WebRTC signalling message relayed between the two peers. */
+export interface LiveSignal {
+  seq: number;
+  roomId: string;
+  fromId: string;
+  /** Null when the signal is for the whole room. */
+  toId: string | null;
+  kind: "offer" | "answer" | "ice" | "bye";
+  payload: unknown;
+  createdAt: string;
+}

@@ -68,7 +68,7 @@ export default function HomePage() {
       {/* Hero ---------------------------------------------------------- */}
       <section className="relative">
         <div className="mx-auto w-full max-w-6xl px-4 pb-16 pt-14 sm:px-6 sm:pb-24 sm:pt-20">
-          <div className="grid items-center gap-12 lg:grid-cols-[1.02fr_1fr] lg:gap-16">
+          <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-[1.02fr_1fr] lg:gap-16">
             <div className="animate-rise flex flex-col items-start gap-6">
               <Badge tone="accent">
                 <span className="size-1.5 rounded-full bg-[var(--accent)]" />
@@ -90,6 +90,10 @@ export default function HomePage() {
                 <ButtonLink href="/practice" size="lg">
                   Start Mooting
                   <IconArrowRight className="size-[18px]" />
+                </ButtonLink>
+                <ButtonLink href="/live" variant="secondary" size="lg">
+                  <IconScales className="size-[18px]" />
+                  Live 1v1
                 </ButtonLink>
                 <ButtonLink href="/cases" variant="secondary" size="lg">
                   Explore Cases

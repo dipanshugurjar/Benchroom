@@ -52,7 +52,7 @@ export function HeroPreview() {
       >
         {/* Session bar */}
         <div className="flex items-center gap-3">
-          <span className="flex size-9 items-center justify-center rounded-xl bg-[var(--surface-sunken)] text-secondary">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[var(--surface-sunken)] text-secondary">
             <IconGavel className="size-[18px]" />
           </span>
           <div className="min-w-0">
@@ -63,7 +63,7 @@ export function HeroPreview() {
               {mootCase.shortTitle} · {mootCase.citation}
             </p>
           </div>
-          <span className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-hairline bg-[var(--surface-glass-subtle)] px-2.5 py-1 text-[0.68rem] font-medium text-secondary">
+          <span className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-full border border-hairline bg-[var(--surface-glass-subtle)] px-2.5 py-1 text-[0.68rem] font-medium text-secondary">
             <span className="animate-pulse-slow size-1.5 rounded-full bg-[var(--accent)]" />
             AI judge
           </span>
@@ -120,12 +120,13 @@ export function HeroPreview() {
             {micLive ? <IconMic className="size-[17px]" /> : <IconMicOff className="size-[17px]" />}
           </button>
 
-          <div className="flex h-8 flex-1 items-center gap-[3px]" aria-hidden="true">
+          <div className="flex h-8 min-w-0 flex-1 items-center gap-[2px] sm:gap-[3px]" aria-hidden="true">
             {Array.from({ length: 34 }).map((_, i) => (
               <span
                 key={i}
                 className={cn(
-                  "flex-1 rounded-full bg-[var(--text-tertiary)] transition-all duration-500",
+                  "min-w-[2px] flex-1 rounded-full bg-[var(--text-tertiary)] transition-all duration-500",
+                  i >= 18 && "max-sm:hidden",
                   micLive ? "opacity-60" : "opacity-20",
                 )}
                 style={{

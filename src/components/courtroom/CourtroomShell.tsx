@@ -89,9 +89,9 @@ const FILLER_WORDS = [
 ];
 
 const SPEECH_SPEEDS: Record<"calm" | "natural" | "brisk", number> = {
-  calm: 1,
-  natural: 1.15,
-  brisk: 1.3,
+  calm: 1.05,
+  natural: 1.2,
+  brisk: 1.35,
 };
 
 function countFillers(text: string): { word: string; count: number }[] {
@@ -292,6 +292,29 @@ export function CourtroomShell({
     begin();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isVoice, voiceSupported, running, ended]);
+
+  // Mobile browsers mute speech until it has been started from a real gesture,
+  // so the auto-started opening can pass in silence. On the first interaction,
+  // unlock audio and re-play the opening if nothing has been heard yet.
+  useEffect(() => {
+    if (!isVoice || !voiceSupported || ended) return;
+    const onFirstGesture = () => {
+      voice.unlock();
+      if (running && !busy && !voice.hasSpoken) {
+        const last = [...turns].reverse().find((turn) => turn.role === "assistant");
+        if (last) {
+          setBusy(true);
+          voice.speak(last.text, () => setBusy(false));
+        }
+      }
+    };
+    window.addEventListener("pointerdown", onFirstGesture, { once: true, capture: true });
+    window.addEventListener("touchend", onFirstGesture, { once: true, capture: true });
+    return () => {
+      window.removeEventListener("pointerdown", onFirstGesture, true);
+      window.removeEventListener("touchend", onFirstGesture, true);
+    };
+  }, [isVoice, voiceSupported, ended, running, busy, turns, voice.unlock, voice.speak, voice.hasSpoken]);
 
   /* ---------------------------------------------------------------- */
   /* Timer                                                             */
@@ -830,7 +853,13 @@ export function CourtroomShell({
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <Button size="md" onClick={begin}>
+                    <Button
+                      size="md"
+                      onClick={() => {
+                        voice.unlock();
+                        begin();
+                      }}
+                    >
                       <IconPlay className="size-4" />
                       Start the session
                     </Button>
@@ -933,6 +962,7 @@ export function CourtroomShell({
                       aria-label={voice.speaking || busy ? "Stop playback" : "Replay the last turn"}
                       title={voice.speaking || busy ? "Stop playback" : "Replay the last turn"}
                       onClick={() => {
+                        voice.unlock();
                         if (voice.speaking) {
                           interrupt();
                           return;
