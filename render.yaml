@@ -31,11 +31,14 @@ services:
         fromDatabase:
           name: benchroom-db
           property: connectionString
-      # --- Optional: switch from demo mode to a live model -------------------
-      # - key: OPENAI_API_KEY
-      #   sync: false
-      # - key: AI_PROVIDER
-      #   value: openai
+      # --- Live model (Groq) ------------------------------------------------
+      # The key value is NOT in this file; Render prompts for it when the
+      # blueprint is created and stores it securely. Leave it unset to run in
+      # the clearly labelled demo mode instead.
+      - key: AI_PROVIDER
+        value: groq
+      - key: GROQ_API_KEY
+        sync: false
 
 databases:
   - name: benchroom-db
