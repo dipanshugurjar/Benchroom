@@ -44,7 +44,7 @@ export interface CompletionResult {
 }
 
 const OPENAI_DEFAULT = "gpt-4o-mini";
-const GROQ_DEFAULT = "llama-3.3-70b-versatile";
+const GROQ_DEFAULT = "openai/gpt-oss-120b";
 const ANTHROPIC_DEFAULT = "claude-3-5-sonnet-latest";
 
 function pick(explicit: string | undefined, fallback: string) {

@@ -61,26 +61,40 @@ type SpeechWindow = Window & {
 
 export const SILENCE_WINDOW_MS = 1200;
 
-/** Playback pace. Slightly above the browser default, which reads as sluggish. */
-export const DEFAULT_SPEECH_RATE = 1.2;
+/** Playback pace. A touch above the browser default, which reads as sluggish. */
+export const DEFAULT_SPEECH_RATE = 1.1;
 
-const PREFERRED_VOICE =
-  /natural|neural|online|google|siri|samantha|daniel|karen|moira|tessa|serena|rishi|veena|lekha|heera|ravi/i;
+/**
+ * On-device voice tiers. The best-sounding system voices are the downloadable
+ * "Enhanced"/"Premium" (macOS), "Neural"/"Natural" (Windows/Chrome) and Google
+ * voices; the "compact" variants are the thin, mechanical ones a device often
+ * defaults to, so they are demoted whenever a richer voice exists.
+ */
+const TOP_QUALITY_VOICE = /premium|enhanced|neural|natural|siri/i;
+const GOOD_VOICE =
+  /google|samantha|daniel|karen|moira|tessa|serena|rishi|veena|lekha|heera|ravi|ava|allison|tom|nicky|aaron|joanna|matthew|aria|jenny|guy|libby|sonia|ryan/i;
 /** macOS ships novelty voices (Zarvox, Bubbles…) that read as a joke, never a bench. */
 const DISCOURAGED_VOICE =
-  /compact|espeak|robot|albert|fred|zarvox|bells|boing|bubbles|cellos|jester|junior|organ|superstar|trinoids|whisper|wobble|bahh|good news|bad news|kathy|ralph|hysterical|bruce|agnes|princess|deranged/i;
+  /espeak|robot|albert|fred|zarvox|bells|boing|bubbles|cellos|jester|junior|organ|superstar|trinoids|whisper|wobble|bahh|good news|bad news|kathy|ralph|hysterical|bruce|agnes|princess|deranged/i;
+/** The thin, mechanical variants to avoid when a richer voice is installed. */
+const COMPACT_VOICE = /compact|eloquence/i;
 
-/** Ranking used to pick a sensible default voice on this device. */
+/** Ranking used to pick a sensible, human-sounding default on this device. */
 function scoreVoice(voice: SpeechSynthesisVoice): number {
   const lang = voice.lang.toLowerCase();
   const name = voice.name.toLowerCase();
   let score = 0;
-  if (lang.startsWith("en")) score += 40;
-  if (lang.startsWith("en-in")) score += 30;
-  if (PREFERRED_VOICE.test(name)) score += 20;
-  if (DISCOURAGED_VOICE.test(name)) score -= 40;
-  if (!voice.localService) score += 2;
-  if (voice.default) score += 3;
+  if (lang.startsWith("en-in")) score += 46;
+  else if (lang.startsWith("en-gb")) score += 44;
+  else if (lang.startsWith("en-au")) score += 42;
+  else if (lang.startsWith("en")) score += 38;
+  if (TOP_QUALITY_VOICE.test(name)) score += 60;
+  if (GOOD_VOICE.test(name)) score += 22;
+  if (COMPACT_VOICE.test(name)) score -= 45;
+  if (DISCOURAGED_VOICE.test(name)) score -= 60;
+  // Cloud-backed voices (Google's) generally sound smoother than local ones.
+  if (!voice.localService) score += 4;
+  if (voice.default) score += 2;
   return score;
 }
 
