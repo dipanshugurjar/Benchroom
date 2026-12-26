@@ -1,0 +1,44 @@
+# Render Blueprint for Benchroom (FastAPI + Jinja2).
+# Docs: https://render.com/docs/blueprint-spec
+#
+# Deploy: push this repository to GitHub, then in the Render dashboard choose
+#   New + -> Blueprint -> pick this repository. Render reads this file, builds
+#   the app, provisions the database and starts it.
+#
+# The app needs no AI key to run: without one it starts in clearly labelled
+# demo mode. Provide an AI key later (below) to switch to live mode.
+
+services:
+  - type: web
+    name: benchroom
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn benchroom.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.6"
+      - key: BENCHROOM_ENV
+        value: production
+      # Signs the Google OAuth state. Generated once and kept secret.
+      - key: AUTH_SECRET
+        generateValue: true
+      # Durable session storage in Postgres. Remove this block (and the
+      # `databases:` section below) to run on the ephemeral JSON file store.
+      - key: DATABASE_URL
+        fromDatabase:
+          name: benchroom-db
+          property: connectionString
+      # --- Optional: switch from demo mode to a live model -------------------
+      # - key: OPENAI_API_KEY
+      #   sync: false
+      # - key: AI_PROVIDER
+      #   value: openai
+
+databases:
+  - name: benchroom-db
+    plan: free
+    databaseName: benchroom
+    user: benchroom
