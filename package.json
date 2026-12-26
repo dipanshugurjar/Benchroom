@@ -2,6 +2,8 @@
   "name": "lawyer",
   "version": "0.1.0",
   "private": true,
+  "author": "Dipanshu Gurjar",
+  "description": "Benchroom — a virtual moot court for Indian law. Founded by Dipanshu Gurjar.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

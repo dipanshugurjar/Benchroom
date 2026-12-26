@@ -12,6 +12,11 @@ Tailwind CSS v4 + Motion, with a server-side AI provider abstraction, a RAG
 retrieval layer over a verified case corpus, and a storage layer that runs on a
 local JSON file out of the box or PostgreSQL when a database URL is supplied.
 
+## Founder
+
+Benchroom is founded by **Dipanshu Gurjar**, Founder & CEO — built for the youth
+and for the upcoming lawyers to practise.
+
 ---
 
 ## Requirements
@@ -241,4 +246,4 @@ persistence with an ownership check.
 
 ## License
 
-Private / unlicensed — © Benchroom.
+Private / unlicensed — © Benchroom, founded by Dipanshu Gurjar.

@@ -72,6 +72,11 @@ export function SiteFooter() {
             results and carry no legal weight. Microphone audio and camera video are never recorded
             or stored.
           </p>
+          <p>
+            Benchroom is founded by{" "}
+            <span className="font-medium text-secondary">Dipanshu Gurjar</span> — Founder &amp; CEO,
+            built for the youth and for the upcoming lawyers to practise.
+          </p>
           <p className="text-tertiary">
             © {new Date().getFullYear()} Benchroom. Built for Indian law students, advocates and
             legal professionals.
