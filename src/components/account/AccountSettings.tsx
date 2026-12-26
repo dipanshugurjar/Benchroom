@@ -13,6 +13,7 @@ import {
   SectionHeading,
 } from "@/components/ui/primitives";
 import { Field, Switch, TextInput, ChoiceGroup, type ChoiceOption } from "@/components/ui/form";
+import { Reveal } from "@/components/ui/Reveal";
 import { Modal } from "@/components/ui/Modal";
 import {
   IconCheck,
@@ -141,7 +142,7 @@ export function AccountSettings({
       {error ? <Notice tone="critical">{error}</Notice> : null}
 
       {/* Profile */}
-      <section aria-label="Your profile" className="flex flex-col gap-5">
+      <Reveal as="section" aria-label="Your profile" variant="up" className="flex flex-col gap-5">
         <SectionHeading title="Your profile" />
         <Card className="flex flex-col gap-5">
           <div className="flex flex-wrap items-center gap-3">
@@ -187,10 +188,10 @@ export function AccountSettings({
             <TextInput id="email-readonly" value={user.email} readOnly disabled />
           </Field>
         </Card>
-      </section>
+      </Reveal>
 
       {/* Preferences */}
-      <section aria-label="Practice preferences" className="flex flex-col gap-5">
+      <Reveal as="section" aria-label="Practice preferences" variant="up" className="flex flex-col gap-5">
         <SectionHeading
           title="Practice preferences"
           description="These set the defaults every time you configure a new session."
@@ -238,10 +239,10 @@ export function AccountSettings({
             </Notice>
           ) : null}
         </Card>
-      </section>
+      </Reveal>
 
       {/* Privacy */}
-      <section aria-label="Privacy" className="flex flex-col gap-5">
+      <Reveal as="section" aria-label="Privacy" variant="up" className="flex flex-col gap-5">
         <SectionHeading title="Recording and privacy" />
         <Card className="flex flex-col gap-3">
           <span className="inline-flex items-center gap-2 text-tertiary">
@@ -260,10 +261,10 @@ export function AccountSettings({
             Read the full privacy note
           </Link>
         </Card>
-      </section>
+      </Reveal>
 
       {/* Data controls */}
-      <section aria-label="Your data" className="flex flex-col gap-5">
+      <Reveal as="section" aria-label="Your data" variant="up" className="flex flex-col gap-5">
         <SectionHeading
           title="Your data"
           description="Benchroom keeps only what it needs to practise and score your sessions."
@@ -313,13 +314,13 @@ export function AccountSettings({
             account and bookmarks. Deleting your account removes everything irreversibly.
           </p>
         </Card>
-      </section>
+      </Reveal>
 
-      <section aria-label="Session" className="flex flex-col gap-3">
+      <Reveal as="section" aria-label="Session" variant="up" className="flex flex-col gap-3">
         <Button variant="secondary" size="md" className="self-start" onClick={() => void signOut()}>
           Sign out
         </Button>
-      </section>
+      </Reveal>
 
       <Modal
         open={confirm !== null}

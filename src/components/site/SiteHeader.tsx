@@ -193,7 +193,7 @@ export function SiteHeader() {
                 href={item.href}
                 aria-current={isActive(item.href) ? "page" : undefined}
                 className={cn(
-                  "rounded-full px-3.5 py-2 text-[0.85rem] font-medium transition-colors duration-200",
+                  "linger-fill rounded-full px-3.5 py-2 text-[0.85rem] font-medium",
                   isActive(item.href)
                     ? "bg-[var(--surface-sunken)] text-primary"
                     : "text-secondary hover:text-primary",

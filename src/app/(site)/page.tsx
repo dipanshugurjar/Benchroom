@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { HeroPreview } from "@/components/home/HeroPreview";
 import { Badge, ButtonLink, Card, Eyebrow, SectionHeading } from "@/components/ui/primitives";
+import { Reveal } from "@/components/ui/Reveal";
+import { Parallax } from "@/components/ui/Parallax";
 import {
   IconArrowRight,
   IconChart,
@@ -66,8 +68,15 @@ export default function HomePage() {
   return (
     <>
       {/* Hero ---------------------------------------------------------- */}
-      <section className="relative">
-        <div className="mx-auto w-full max-w-6xl px-4 pb-16 pt-14 sm:px-6 sm:pb-24 sm:pt-20">
+      <section className="relative overflow-hidden">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+          <div className="hero-glow animate-drift -left-28 -top-32 size-[28rem]" />
+          <div
+            className="hero-glow animate-float-slow -right-24 top-8 size-[22rem]"
+            style={{ opacity: 0.45 }}
+          />
+        </div>
+        <div className="relative mx-auto w-full max-w-6xl px-4 pb-16 pt-14 sm:px-6 sm:pb-24 sm:pt-20">
           <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-[1.02fr_1fr] lg:gap-16">
             <div className="animate-rise flex flex-col items-start gap-6">
               <Badge tone="accent">
@@ -78,7 +87,7 @@ export default function HomePage() {
               <h1 className="text-balance text-[2.5rem] font-semibold leading-[1.06] tracking-[-0.035em] text-primary sm:text-[3.3rem] lg:text-[3.7rem]">
                 Your courtroom.
                 <br />
-                Your arguments.
+                <span className="ink-gradient">Your arguments.</span>
               </h1>
 
               <p className="max-w-xl text-pretty text-[1.02rem] leading-relaxed text-secondary">
@@ -116,7 +125,9 @@ export default function HomePage() {
             </div>
 
             <div className="animate-rise lg:pl-2">
-              <HeroPreview />
+              <Parallax speed={34}>
+                <HeroPreview />
+              </Parallax>
             </div>
           </div>
         </div>
@@ -128,44 +139,52 @@ export default function HomePage() {
           What Benchroom gives you
         </h2>
         <div className="grid gap-4 sm:grid-cols-3">
-          {FEATURES.map(({ Icon, title, body }) => (
-            <Card key={title} className="flex flex-col gap-4">
-              <span className="grid size-10 place-items-center rounded-xl bg-[var(--surface-sunken)] text-secondary">
-                <Icon className="size-[19px]" />
-              </span>
-              <div className="flex flex-col gap-2">
-                <h3 className="text-[1.02rem] font-semibold tracking-[-0.02em] text-primary">
-                  {title}
-                </h3>
-                <p className="text-pretty text-[0.875rem] leading-relaxed text-secondary">{body}</p>
-              </div>
-            </Card>
+          {FEATURES.map(({ Icon, title, body }, index) => (
+            <Reveal key={title} variant="up" delay={index * 110} repeat className="h-full">
+              <Card interactive className="flex h-full flex-col gap-4">
+                <span className="linger-pop icon-tile grid size-10 place-items-center rounded-xl">
+                  <Icon className="size-[19px]" />
+                </span>
+                <div className="flex flex-col gap-2">
+                  <h3 className="text-[1.02rem] font-semibold tracking-[-0.02em] text-primary">
+                    {title}
+                  </h3>
+                  <p className="text-pretty text-[0.875rem] leading-relaxed text-secondary">
+                    {body}
+                  </p>
+                </div>
+              </Card>
+            </Reveal>
           ))}
         </div>
       </section>
 
       {/* How it works -------------------------------------------------- */}
       <section className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
-        <SectionHeading
-          eyebrow="How it works"
-          title="Four steps from case file to scorecard."
-          description="Benchroom is built around a single loop: read the law, argue it out, and find out exactly where your reasoning holds."
-        />
+        <Reveal variant="up" repeat>
+          <SectionHeading
+            eyebrow="How it works"
+            title="Four steps from case file to scorecard."
+            description="Benchroom is built around a single loop: read the law, argue it out, and find out exactly where your reasoning holds."
+          />
+        </Reveal>
 
         <ol className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {STEPS.map((step, index) => (
-            <li key={step.title}>
-              <Card inset={false} className="flex h-full flex-col gap-3 p-5">
-                <span className="text-[0.72rem] font-semibold tabular-nums tracking-[0.16em] text-tertiary">
-                  {String(index + 1).padStart(2, "0")}
-                </span>
-                <h3 className="text-[0.98rem] font-semibold tracking-[-0.02em] text-primary">
-                  {step.title}
-                </h3>
-                <p className="text-pretty text-[0.85rem] leading-relaxed text-secondary">
-                  {step.body}
-                </p>
-              </Card>
+            <li key={step.title} className="h-full">
+              <Reveal variant="up" delay={index * 90} repeat className="h-full">
+                <Card interactive inset={false} className="flex h-full flex-col gap-3 p-5">
+                  <span className="text-[0.72rem] font-semibold tabular-nums tracking-[0.16em] text-tertiary">
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+                  <h3 className="text-[0.98rem] font-semibold tracking-[-0.02em] text-primary">
+                    {step.title}
+                  </h3>
+                  <p className="text-pretty text-[0.85rem] leading-relaxed text-secondary">
+                    {step.body}
+                  </p>
+                </Card>
+              </Reveal>
             </li>
           ))}
         </ol>
@@ -173,7 +192,8 @@ export default function HomePage() {
 
       {/* Accuracy and privacy ----------------------------------------- */}
       <section className="mx-auto w-full max-w-6xl px-4 pb-16 sm:px-6 sm:pb-24">
-        <Card strong className="grid gap-8 sm:grid-cols-2">
+        <Reveal variant="up" repeat>
+          <Card strong className="spotlight grid gap-8 sm:grid-cols-2">
           <div className="flex flex-col gap-3">
             <span className="inline-flex items-center gap-2 text-tertiary">
               <IconShield className="size-4" />
@@ -221,7 +241,8 @@ export default function HomePage() {
               </li>
             </ul>
           </div>
-        </Card>
+          </Card>
+        </Reveal>
 
         <p className="mt-4 text-center text-[0.78rem] leading-relaxed text-tertiary">
           Scores are practice feedback produced by an AI evaluation of your transcript. They are not
@@ -231,7 +252,8 @@ export default function HomePage() {
 
       {/* Closing call to action --------------------------------------- */}
       <section className="mx-auto w-full max-w-6xl px-4 pb-20 sm:px-6 sm:pb-28">
-        <Card strong className="flex flex-col items-center gap-5 px-6 py-12 text-center sm:px-10">
+        <Reveal variant="scale" repeat>
+          <Card strong className="spotlight flex flex-col items-center gap-5 px-6 py-12 text-center sm:px-10">
           <Eyebrow>Practice the art of argument</Eyebrow>
           <h2 className="max-w-xl text-balance text-[1.6rem] font-semibold leading-[1.15] tracking-[-0.03em] text-primary sm:text-[2rem]">
             Take your seat at the bench.
@@ -259,7 +281,8 @@ export default function HomePage() {
             </Link>{" "}
             to keep your history.
           </p>
-        </Card>
+          </Card>
+        </Reveal>
       </section>
     </>
   );

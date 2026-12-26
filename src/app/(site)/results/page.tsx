@@ -7,6 +7,7 @@ import { ButtonLink, Card, EmptyState, Notice } from "@/components/ui/primitives
 import { IconGavel, IconScales } from "@/components/ui/Icons";
 import { ScorecardView } from "@/components/results/ScorecardView";
 import { GuestResults } from "@/components/results/GuestResults";
+import { Reveal } from "@/components/ui/Reveal";
 import { formatDateTime } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +32,7 @@ export default async function ResultsPage({
       ) : guest ? (
         <GuestResults />
       ) : (
+        <Reveal variant="up">
         <EmptyState
           icon={<IconScales className="size-6" />}
           title="No scorecard to show"
@@ -50,6 +52,7 @@ export default async function ResultsPage({
             </div>
           }
         />
+        </Reveal>
       )}
     </div>
   );
@@ -64,12 +67,14 @@ async function PersistedResult({ sessionId }: { sessionId: string }) {
   const session = await getMootSession(sessionId);
   if (!session || session.userId !== user.id) {
     return (
+      <Reveal variant="up">
       <EmptyState
         icon={<IconScales className="size-6" />}
         title="That session could not be found"
         description="It may have been deleted, or it belongs to another account."
         action={<ButtonLink href="/dashboard" size="md">Back to dashboard</ButtonLink>}
       />
+      </Reveal>
     );
   }
 
@@ -80,7 +85,7 @@ async function PersistedResult({ sessionId }: { sessionId: string }) {
 
   if (!scorecard) {
     return (
-      <div className="flex flex-col gap-5">
+      <Reveal variant="up" className="flex flex-col gap-5">
         <Card className="flex flex-col gap-3">
           <h1 className="text-[1.35rem] font-semibold tracking-[-0.03em] text-primary">
             {session.caseSnapshot.title}
@@ -106,7 +111,7 @@ async function PersistedResult({ sessionId }: { sessionId: string }) {
             Review case
           </ButtonLink>
         </div>
-      </div>
+      </Reveal>
     );
   }
 

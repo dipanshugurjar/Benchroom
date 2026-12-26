@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Button, Card, EmptyState, Eyebrow, Skeleton } from "@/components/ui/primitives";
 import { Select, Switch, TextInput } from "@/components/ui/form";
+import { Reveal } from "@/components/ui/Reveal";
 import { IconClose, IconSearch } from "@/components/ui/Icons";
 import { CASE_CATEGORIES, DIFFICULTIES, type CaseCategory, type Difficulty } from "@/lib/types";
 import { cn, pluralise } from "@/lib/utils";
@@ -177,7 +178,7 @@ export function CaseLibrary() {
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
-      <header className="flex flex-col gap-3">
+      <Reveal variant="up" className="flex flex-col gap-3">
         <Eyebrow>Case Library</Eyebrow>
         <h1 className="text-balance text-[2rem] font-semibold leading-[1.1] tracking-[-0.035em] text-primary sm:text-[2.5rem]">
           Landmark Indian judgments
@@ -186,10 +187,11 @@ export function CaseLibrary() {
           Practice against the cases that shaped Indian law. Every entry is transcribed from
           sources that were retrieved and checked, and lists them on its own page.
         </p>
-      </header>
+      </Reveal>
 
       {/* Controls */}
-      <Card className="mt-8 flex flex-col gap-5">
+      <Reveal variant="up" delay={90}>
+        <Card className="mt-8 flex flex-col gap-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="relative flex-1">
             <IconSearch className="pointer-events-none absolute left-3.5 top-1/2 size-[17px] -translate-y-1/2 text-tertiary" />
@@ -276,15 +278,16 @@ export function CaseLibrary() {
           ) : null}
         </div>
       </Card>
+      </Reveal>
 
       {/* Results */}
-      <div className="mt-6 flex items-baseline justify-between gap-4">
+      <Reveal variant="up" className="mt-6 flex items-baseline justify-between gap-4">
         <p className="text-[0.82rem] text-tertiary" aria-live="polite">
           {loading
             ? "Searching the library…"
             : `${pluralise(results.length, "case")}${bookmarkedOnly ? " saved" : ""}`}
         </p>
-      </div>
+      </Reveal>
 
       {error ? (
         <EmptyState
@@ -333,15 +336,16 @@ export function CaseLibrary() {
             loading && "opacity-60 transition-opacity",
           )}
         >
-          {results.map((c) => (
-            <CaseCard
-              key={c.slug}
-              data={c}
-              bookmarked={bookmarks.slugs.has(c.slug)}
-              signedIn={bookmarks.signedIn}
-              pending={bookmarks.pending === c.slug}
-              onToggleBookmark={bookmarks.toggle}
-            />
+          {results.map((c, index) => (
+            <Reveal key={c.slug} variant="up" delay={(index % 3) * 80} className="h-full">
+              <CaseCard
+                data={c}
+                bookmarked={bookmarks.slugs.has(c.slug)}
+                signedIn={bookmarks.signedIn}
+                pending={bookmarks.pending === c.slug}
+                onToggleBookmark={bookmarks.toggle}
+              />
+            </Reveal>
           ))}
         </div>
       )}

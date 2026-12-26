@@ -300,6 +300,245 @@
   .animate-spin-slow {
     animation: spin 12s linear infinite;
   }
+
+  /* Scroll-reveal -------------------------------------------------- */
+  .reveal {
+    --reveal-dir: 1;
+    opacity: 0;
+    transform: translate3d(
+        var(--reveal-x, 0px),
+        calc(var(--reveal-y, 26px) * var(--reveal-dir)),
+        0
+      )
+      scale(var(--reveal-scale, 1));
+    filter: blur(var(--reveal-blur, 0px));
+    transition:
+      opacity 0.8s var(--ease-out-soft),
+      transform 0.9s var(--ease-out-soft),
+      filter 0.9s var(--ease-out-soft);
+  }
+
+  /* Promote only while still hidden, then release the layer. */
+  .reveal:not(.is-visible) {
+    will-change: opacity, transform;
+  }
+
+  /* Elements re-entering while scrolling back up roll in from above. */
+  .reveal[data-dir="up"] {
+    --reveal-dir: -1;
+  }
+
+  .reveal[data-variant="left"] {
+    --reveal-x: -36px;
+    --reveal-y: 0px;
+  }
+
+  .reveal[data-variant="right"] {
+    --reveal-x: 36px;
+    --reveal-y: 0px;
+  }
+
+  .reveal[data-variant="scale"] {
+    --reveal-y: 14px;
+    --reveal-scale: 0.94;
+  }
+
+  .reveal[data-variant="blur"] {
+    --reveal-y: 18px;
+    --reveal-blur: 12px;
+  }
+
+  .reveal.is-visible {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
+  }
+
+  /* Hover lift + accent sweep for interactive cards ---------------- */
+  .lift {
+    transition:
+      transform 0.5s var(--ease-out-soft),
+      box-shadow 0.5s var(--ease-out-soft),
+      border-color 0.5s var(--ease-out-soft);
+  }
+
+  .lift:hover {
+    transform: translate3d(0, -4px, 0);
+    box-shadow: var(--shadow-lifted);
+  }
+
+  .sweep::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.5s var(--ease-out-soft);
+    background: radial-gradient(
+      38rem 20rem at 50% -12%,
+      color-mix(in oklab, var(--accent) 16%, transparent),
+      transparent 60%
+    );
+  }
+
+  .sweep:hover::before {
+    opacity: 1;
+  }
+
+  /* Delayed "linger" hover response ---------------------------------
+     These only fire once the pointer has rested on the element for a
+     moment, so a passing cursor stays calm and a deliberate point
+     rewards the reader. */
+  .linger-ring::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--accent) 55%, transparent),
+      0 0 0 1px color-mix(in oklab, var(--accent) 18%, transparent);
+    transition: opacity 0.4s var(--ease-out-soft);
+  }
+
+  .linger-ring:hover::after {
+    opacity: 1;
+    transition-delay: 0.55s;
+  }
+
+  .linger-underline {
+    position: relative;
+  }
+
+  .linger-underline::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -0.28rem;
+    height: 1.5px;
+    border-radius: 999px;
+    background: var(--accent);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.4s var(--ease-out-soft);
+  }
+
+  .linger-underline:hover::after {
+    transform: scaleX(1);
+    transition-delay: 0.45s;
+  }
+
+  .linger-pop {
+    transition: transform 0.5s var(--ease-out-soft);
+  }
+
+  .linger-ring:hover .linger-pop {
+    transform: translateY(-2px) scale(1.1) rotate(-6deg);
+    transition-delay: 0.5s;
+  }
+
+  .linger-fill {
+    transition:
+      background-color 0.4s var(--ease-out-soft),
+      color 0.4s var(--ease-out-soft);
+  }
+
+  .linger-fill:hover {
+    background-color: var(--surface-sunken);
+    transition-delay: 0.5s;
+  }
+
+  /* Soft accent glow blobs used behind the hero -------------------- */
+  .hero-glow {
+    position: absolute;
+    border-radius: 9999px;
+    pointer-events: none;
+    filter: blur(64px);
+    opacity: 0.7;
+    background: radial-gradient(
+      closest-side,
+      color-mix(in oklab, var(--accent) 46%, transparent),
+      transparent 76%
+    );
+  }
+
+  /* Accent-tinted icon tile ---------------------------------------- */
+  .icon-tile {
+    background:
+      linear-gradient(
+        152deg,
+        color-mix(in oklab, var(--accent) 18%, var(--surface-sunken)),
+        var(--surface-sunken) 72%
+      );
+    color: color-mix(in oklab, var(--accent) 72%, var(--text-primary));
+    box-shadow: inset 0 1px 0 var(--sheen);
+    transition:
+      color 0.4s var(--ease-out-soft),
+      box-shadow 0.4s var(--ease-out-soft);
+  }
+
+  .linger-ring:hover .icon-tile {
+    color: color-mix(in oklab, var(--accent) 92%, var(--text-primary));
+  }
+
+  /* Top spotlight wash for strong panels --------------------------- */
+  .spotlight::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 62%;
+    pointer-events: none;
+    background: radial-gradient(
+      70% 100% at 50% 0%,
+      color-mix(in oklab, var(--accent) 16%, transparent),
+      transparent 72%
+    );
+  }
+
+  /* Hairline gradient ring (masked border) ------------------------ */
+  .ring-soft::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    pointer-events: none;
+    background: linear-gradient(
+      150deg,
+      color-mix(in oklab, var(--accent) 42%, transparent),
+      transparent 42%,
+      color-mix(in oklab, var(--text-primary) 14%, transparent)
+    );
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    mask-composite: exclude;
+  }
+
+  /* Ambient backdrop drift ---------------------------------------- */
+  .animate-drift {
+    animation: drift 26s var(--ease-in-out-soft) infinite alternate;
+  }
+
+  /* Accent-tinted ink gradient for headline tails ------------------ */
+  .ink-gradient {
+    background: linear-gradient(
+      100deg,
+      var(--text-primary) 0%,
+      color-mix(in oklab, var(--accent) 70%, var(--text-primary)) 62%,
+      color-mix(in oklab, var(--accent) 94%, var(--text-primary)) 100%
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
 }
 
 @keyframes rise {
@@ -369,6 +608,15 @@
   }
 }
 
+@keyframes drift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    transform: translate3d(0, -2.5%, 0) scale(1.06);
+  }
+}
+
 @keyframes waveBar {
   0%,
   100% {
@@ -396,7 +644,30 @@
   .animate-float-slow,
   .animate-breathe,
   .animate-pulse-slow,
-  .animate-spin-slow {
+  .animate-spin-slow,
+  .animate-drift {
     animation: none !important;
+  }
+
+  .reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+    transition: none !important;
+  }
+
+  .lift:hover {
+    transform: none !important;
+  }
+
+  .linger-ring:hover::after,
+  .linger-underline:hover::after,
+  .linger-fill:hover,
+  .linger-ring:hover .linger-pop {
+    transition-delay: 0s !important;
+  }
+
+  .linger-pop {
+    transform: none !important;
   }
 }

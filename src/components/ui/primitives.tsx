@@ -15,7 +15,7 @@ export type ButtonSize = "sm" | "md" | "lg" | "icon";
 
 const VARIANTS: Record<ButtonVariant, string> = {
   primary:
-    "bg-primary text-inverse border border-transparent hover:opacity-90 active:opacity-100 shadow-[var(--shadow-ambient)]",
+    "bg-primary text-inverse border border-transparent shadow-[var(--shadow-ambient),inset_0_1px_0_rgba(255,255,255,0.18)] hover:-translate-y-px hover:opacity-90 active:translate-y-0 active:opacity-100",
   secondary:
     "glass text-primary hover:bg-[var(--surface-glass-strong)]",
   ghost:
@@ -90,13 +90,20 @@ export function Card({
   className,
   inset = true,
   strong = false,
+  interactive = false,
   ...props
-}: HTMLAttributes<HTMLDivElement> & { inset?: boolean; strong?: boolean }) {
+}: HTMLAttributes<HTMLDivElement> & {
+  inset?: boolean;
+  strong?: boolean;
+  /** Adds a hover lift and a soft accent glow — for clickable/feature cards. */
+  interactive?: boolean;
+}) {
   return (
     <div
       className={cn(
         strong ? "glass-strong" : "glass",
         "relative overflow-hidden rounded-2xl",
+        interactive && "lift sweep linger-ring",
         inset && "p-5 sm:p-6",
         className,
       )}

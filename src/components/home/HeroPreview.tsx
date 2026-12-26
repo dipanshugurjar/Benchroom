@@ -46,7 +46,7 @@ export function HeroPreview() {
   return (
     <div className="relative">
       <div
-        className="glass-strong sheen relative animate-float-slow overflow-hidden rounded-3xl p-4 sm:p-5"
+        className="glass-strong sheen ring-soft relative animate-float-slow overflow-hidden rounded-3xl p-4 sm:p-5"
         role="figure"
         aria-label="Preview of the Benchroom courtroom interface"
       >

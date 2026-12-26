@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/Icons";
 import { CaseActions } from "@/components/library/CaseActions";
 import { JudgmentPanel } from "@/components/library/JudgmentPanel";
+import { Reveal } from "@/components/ui/Reveal";
 import { difficultyTone, formatDate, formatDurationWords, pluralise } from "@/lib/utils";
 import { getCurrentPublicUser } from "@/lib/auth/session";
 
@@ -61,7 +62,7 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-3">
+    <Reveal as="section" aria-labelledby={id} variant="up" className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
         <h2
           id={id}
@@ -72,7 +73,7 @@ function Section({
         {hint ? <p className="text-[0.8rem] text-tertiary">{hint}</p> : null}
       </div>
       {children}
-    </section>
+    </Reveal>
   );
 }
 
@@ -105,7 +106,7 @@ export default async function CaseDetailPage({
         <span className="text-secondary">{mootCase.shortTitle}</span>
       </nav>
 
-      <header className="mt-6 flex flex-col gap-4">
+      <Reveal as="header" variant="up" className="mt-6 flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone="accent">
             <IconScales className="size-3.5" />
@@ -133,15 +134,15 @@ export default async function CaseDetailPage({
         <p className="max-w-3xl text-pretty text-[1rem] leading-relaxed text-secondary">
           {mootCase.summary}
         </p>
-      </header>
+      </Reveal>
 
-      <div className="mt-7">
+      <Reveal variant="up" delay={80} className="mt-7">
         <CaseActions
           slug={mootCase.slug}
           shortTitle={mootCase.shortTitle}
           practiceHref={practiceHref}
         />
-      </div>
+      </Reveal>
 
       <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-12">
         <div className="flex min-w-0 flex-col gap-10">
@@ -306,7 +307,7 @@ export default async function CaseDetailPage({
           </Section>
 
           {/* Judgment */}
-          <section aria-label="Judgment and reasoning">
+          <Reveal as="section" aria-label="Judgment and reasoning" variant="up">
             <JudgmentPanel
               holding={mootCase.holding}
               reasoning={mootCase.reasoning}
@@ -314,7 +315,7 @@ export default async function CaseDetailPage({
               significance={mootCase.significance}
               defaultHidden={defaultHidden}
             />
-          </section>
+          </Reveal>
 
           {/* Sources */}
           <Section
@@ -355,7 +356,12 @@ export default async function CaseDetailPage({
         </div>
 
         {/* Aside */}
-        <aside className="flex flex-col gap-5 self-start lg:sticky lg:top-24">
+        <Reveal
+          as="aside"
+          variant="up"
+          delay={120}
+          className="flex flex-col gap-5 self-start lg:sticky lg:top-24"
+        >
           <Card className="flex flex-col gap-4">
             <Eyebrow>At a glance</Eyebrow>
             <dl className="flex flex-col gap-3.5">
@@ -395,7 +401,7 @@ export default async function CaseDetailPage({
               Enter courtroom setup
             </ButtonLink>
           </Card>
-        </aside>
+        </Reveal>
       </div>
     </article>
   );

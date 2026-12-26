@@ -50,7 +50,7 @@ export function SiteFooter() {
                   <li key={link.href}>
                     <Link
                       href={link.href}
-                      className="text-[0.85rem] text-secondary transition-colors hover:text-primary"
+                      className="linger-underline inline-block text-[0.85rem] text-secondary transition-colors hover:text-primary"
                     >
                       {link.label}
                     </Link>

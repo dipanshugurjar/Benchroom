@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Badge, Button, Card, Notice, Eyebrow } from "@/components/ui/primitives";
 import { Field, SegmentedControl, TextInput } from "@/components/ui/form";
+import { Reveal } from "@/components/ui/Reveal";
 import {
   IconCamera,
   IconCameraOff,
@@ -232,6 +233,7 @@ function SeatPicker({
   }, [name, side, roomId, onSeated]);
 
   return (
+    <Reveal variant="up">
     <Card className="mx-auto flex w-full max-w-md flex-col gap-5">
       <div className="flex flex-col gap-2">
         <Eyebrow>Live moot</Eyebrow>
@@ -277,6 +279,7 @@ function SeatPicker({
         </>
       )}
     </Card>
+    </Reveal>
   );
 }
 
@@ -426,7 +429,7 @@ export function LiveRoomView({ roomId }: { roomId: string }) {
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-4 sm:px-6 sm:py-8">
       {/* Header */}
-      <div className="flex flex-wrap items-start gap-2 sm:items-center sm:gap-3">
+      <Reveal variant="up" className="flex flex-wrap items-start gap-2 sm:items-center sm:gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <Badge tone={ended ? "neutral" : live.bothPresent ? "positive" : "caution"}>
@@ -462,7 +465,7 @@ export function LiveRoomView({ roomId }: { roomId: string }) {
             {copied ? "Copied" : "Copy invite"}
           </Button>
         </div>
-      </div>
+      </Reveal>
 
       {live.error ? (
         <Notice tone="critical" className="mt-4">
@@ -488,7 +491,7 @@ export function LiveRoomView({ roomId }: { roomId: string }) {
 
       <div className="mt-4 grid gap-4 sm:mt-5 sm:gap-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         {/* Left: video + controls */}
-        <div className="flex flex-col gap-3 sm:gap-4">
+        <Reveal variant="up" delay={90} className="flex flex-col gap-3 sm:gap-4">
           <div className="grid grid-cols-2 gap-2 sm:gap-3">
             <VideoTile
               stream={live.remoteStream}
@@ -563,13 +566,14 @@ export function LiveRoomView({ roomId }: { roomId: string }) {
               <p className="text-pretty text-[0.95rem] leading-relaxed text-primary">{room.ruling}</p>
             </Card>
           ) : null}
-        </div>
+        </Reveal>
 
         {/* Right: transcript + composer */}
-        <Card
-          inset={false}
-          className="flex max-h-[60vh] min-h-[20rem] flex-col overflow-hidden sm:max-h-[70vh] sm:min-h-[26rem]"
-        >
+        <Reveal variant="up" delay={160} className="min-w-0">
+          <Card
+            inset={false}
+            className="flex max-h-[60vh] min-h-[20rem] flex-col overflow-hidden sm:max-h-[70vh] sm:min-h-[26rem]"
+          >
           <div className="flex items-center gap-2 border-b border-hairline px-4 py-3">
             <IconTranscript className="size-4 text-tertiary" />
             <span className="text-[0.82rem] font-medium text-primary">Courtroom record</span>
@@ -668,17 +672,20 @@ export function LiveRoomView({ roomId }: { roomId: string }) {
               </p>
             </div>
           )}
-        </Card>
+          </Card>
+        </Reveal>
       </div>
 
       {room && room.status !== "ended" ? (
-        <p className="mt-5 text-[0.74rem] text-tertiary">
-          You are arguing for the{" "}
-          <span className="font-medium text-secondary">
-            {me ? LIVE_SIDE_LABELS[me.side] : "your side"}
-          </span>
-          . The bench is AI and its ruling is a practice decision on the arguments made here.
-        </p>
+        <Reveal variant="up">
+          <p className="mt-5 text-[0.74rem] text-tertiary">
+            You are arguing for the{" "}
+            <span className="font-medium text-secondary">
+              {me ? LIVE_SIDE_LABELS[me.side] : "your side"}
+            </span>
+            . The bench is AI and its ruling is a practice decision on the arguments made here.
+          </p>
+        </Reveal>
       ) : null}
     </div>
   );

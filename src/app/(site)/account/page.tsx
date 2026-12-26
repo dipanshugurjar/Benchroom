@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getCurrentPublicUser } from "@/lib/auth/session";
 import { listBookmarks, listMootSessions, listScorecards } from "@/lib/db/repo";
 import { Eyebrow } from "@/components/ui/primitives";
+import { Reveal } from "@/components/ui/Reveal";
 import { AccountSettings } from "@/components/account/AccountSettings";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +26,7 @@ export default async function AccountPage() {
 
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 sm:py-14">
-      <header className="flex flex-col gap-2">
+      <Reveal as="header" variant="up" className="flex flex-col gap-2">
         <Eyebrow>Account</Eyebrow>
         <h1 className="text-balance text-[1.8rem] font-semibold leading-[1.14] tracking-[-0.035em] text-primary sm:text-[2.1rem]">
           Account and data
@@ -34,9 +35,9 @@ export default async function AccountPage() {
           Your profile, the defaults your sessions start from, and the controls over everything
           Benchroom stores for you.
         </p>
-      </header>
+      </Reveal>
 
-      <div className="mt-10">
+      <Reveal variant="up" delay={90} className="mt-10">
         <AccountSettings
           user={user}
           counts={{
@@ -45,7 +46,7 @@ export default async function AccountPage() {
             bookmarks: bookmarks.length,
           }}
         />
-      </div>
+      </Reveal>
     </div>
   );
 }

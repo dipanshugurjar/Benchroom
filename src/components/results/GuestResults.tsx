@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ButtonLink, EmptyState, Skeleton } from "@/components/ui/primitives";
+import { Reveal } from "@/components/ui/Reveal";
 import { IconGavel, IconScales } from "@/components/ui/Icons";
 import { readGuestResult, type HandoffMeta } from "@/lib/session/handoff";
 import { ScorecardView, type ResultScorecard } from "@/components/results/ScorecardView";
@@ -46,6 +47,7 @@ export function GuestResults() {
 
   if (state.status === "empty") {
     return (
+      <Reveal variant="up">
       <EmptyState
         icon={<IconScales className="size-6" />}
         title="No guest scorecard in this browser"
@@ -65,6 +67,7 @@ export function GuestResults() {
           </div>
         }
       />
+      </Reveal>
     );
   }
 

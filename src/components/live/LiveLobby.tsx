@@ -12,6 +12,7 @@ import {
   SectionHeading,
 } from "@/components/ui/primitives";
 import { Field, SegmentedControl, TextArea, TextInput } from "@/components/ui/form";
+import { Reveal } from "@/components/ui/Reveal";
 import { IconArrowRight, IconGavel, IconSparkle, IconUser } from "@/components/ui/Icons";
 import {
   LIVE_SIDES,
@@ -226,7 +227,7 @@ export function LiveLobby() {
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6 sm:py-14">
-      <header className="flex flex-col gap-3">
+      <Reveal as="header" variant="up" className="flex flex-col gap-3">
         <Eyebrow>Live 1v1</Eyebrow>
         <h1 className="text-balance text-[2rem] font-semibold leading-[1.1] tracking-[-0.035em] text-primary sm:text-[2.4rem]">
           Argue a moot against another person, live
@@ -236,10 +237,11 @@ export function LiveLobby() {
           library — or write your own. Camera, voice and text all run in the same room, and the
           bench delivers the ruling at the end.
         </p>
-      </header>
+      </Reveal>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
         {/* Start a moot */}
+        <Reveal variant="up" delay={90}>
         <Card className="flex flex-col gap-6">
           <SectionHeading eyebrow="Start" title="Open a moot and take a seat" />
           <Field label="Your name" htmlFor="live-name">
@@ -385,9 +387,11 @@ export function LiveLobby() {
             </span>
           </div>
         </Card>
+        </Reveal>
 
         {/* Open rooms */}
         <div className="flex flex-col gap-6">
+          <Reveal variant="up" delay={160}>
           <Card className="flex flex-col gap-4">
             <SectionHeading eyebrow="Join" title="Open moots" />
             {rooms === null ? (
@@ -440,7 +444,9 @@ export function LiveLobby() {
               </ul>
             )}
           </Card>
+          </Reveal>
 
+          <Reveal variant="up" delay={240}>
           <Card className="flex flex-col gap-4">
             <SectionHeading eyebrow="Invite" title="Have a room code?" />
             <Field label="Room code" htmlFor="live-code">
@@ -466,6 +472,7 @@ export function LiveLobby() {
               session, presses points when asked, and delivers the ruling.
             </p>
           </Card>
+          </Reveal>
         </div>
       </div>
     </div>

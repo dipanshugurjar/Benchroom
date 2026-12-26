@@ -1,4 +1,5 @@
 import { promises as fs } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import { Pool } from "pg";
@@ -67,9 +68,17 @@ export interface Store {
 
 type JsonShape = Record<string, Record<string, unknown>>;
 
+/**
+ * Where the JSON file store keeps its data. On a serverless host (Vercel) the
+ * deployment filesystem is read-only, but `/tmp` is writable for the lifetime
+ * of the instance, so the store falls back there instead of crashing on the
+ * first write. Set DATABASE_URL for durable, multi-instance storage.
+ */
 const DATA_DIR =
   process.env.BENCHROOM_DATA_DIR ??
-  path.join(process.cwd(), ".data");
+  (process.env.VERCEL
+    ? path.join(os.tmpdir(), "benchroom-data")
+    : path.join(process.cwd(), ".data"));
 const DATA_FILE = path.join(DATA_DIR, "benchroom.json");
 
 class JsonStore implements Store {

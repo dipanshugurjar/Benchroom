@@ -13,6 +13,7 @@ import {
   SectionHeading,
 } from "@/components/ui/primitives";
 import { ChoiceGroup, Switch, type ChoiceOption } from "@/components/ui/form";
+import { Reveal } from "@/components/ui/Reveal";
 import {
   IconCamera,
   IconGavel,
@@ -253,7 +254,7 @@ export function PracticeSetup({
         <span className="text-secondary">{data.shortTitle}</span>
       </nav>
 
-      <header className="mt-6 flex flex-col gap-3">
+      <Reveal as="header" variant="up" className="mt-6 flex flex-col gap-3">
         <Eyebrow>Courtroom setup</Eyebrow>
         <h1 className="text-balance text-[1.9rem] font-semibold leading-[1.12] tracking-[-0.035em] text-primary sm:text-[2.3rem]">
           {data.shortTitle}
@@ -272,10 +273,10 @@ export function PracticeSetup({
             Review the case file
           </Link>
         </p>
-      </header>
+      </Reveal>
 
       <div className="mt-10 flex flex-col gap-10">
-        <section className="flex flex-col gap-4">
+        <Reveal as="section" variant="up" className="flex flex-col gap-4">
           <SectionHeading
             title="Choose your role"
             description="Only the roles that arise on the facts of this case are offered."
@@ -287,11 +288,11 @@ export function PracticeSetup({
             value={userRole}
             onChange={setUserRole}
           />
-        </section>
+        </Reveal>
 
         <Divider />
 
-        <section className="flex flex-col gap-4">
+        <Reveal as="section" variant="up" className="flex flex-col gap-4">
           <SectionHeading
             title="Choose the AI role"
             description="This sets who you are arguing against, and how the questions are framed."
@@ -303,11 +304,11 @@ export function PracticeSetup({
             value={aiRole}
             onChange={setAiRole}
           />
-        </section>
+        </Reveal>
 
         <Divider />
 
-        <section className="flex flex-col gap-4">
+        <Reveal as="section" variant="up" className="flex flex-col gap-4">
           <SectionHeading
             title="Choose difficulty"
             description="Difficulty changes the complexity of the questions, objections and counterarguments."
@@ -319,11 +320,11 @@ export function PracticeSetup({
             value={difficulty}
             onChange={setDifficulty}
           />
-        </section>
+        </Reveal>
 
         <Divider />
 
-        <section className="flex flex-col gap-4">
+        <Reveal as="section" variant="up" className="flex flex-col gap-4">
           <SectionHeading
             title="Choose practice mode"
             description="You can always type instead of speaking, whatever you choose here."
@@ -341,11 +342,11 @@ export function PracticeSetup({
               Text Chat works fully, and a Chromium-based browser or Safari will enable voice.
             </Notice>
           ) : null}
-        </section>
+        </Reveal>
 
         <Divider />
 
-        <section className="flex flex-col gap-4">
+        <Reveal as="section" variant="up" className="flex flex-col gap-4">
           <SectionHeading
             title="Choose duration"
             description="The timer runs in the courtroom and ends the session when it elapses."
@@ -358,11 +359,11 @@ export function PracticeSetup({
             value={durationMinutes}
             onChange={setDurationMinutes}
           />
-        </section>
+        </Reveal>
 
         <Divider />
 
-        <section className="flex flex-col gap-5">
+        <Reveal as="section" variant="up" className="flex flex-col gap-5">
           <SectionHeading title="Practice conditions" />
           <Switch
             id="hide-judgment"
@@ -389,77 +390,79 @@ export function PracticeSetup({
               />
             </>
           ) : null}
-        </section>
+        </Reveal>
       </div>
 
       {/* Summary and entry */}
-      <Card strong className="mt-10 flex flex-col gap-5">
-        {error ? (
-          <Notice tone="critical">{error}</Notice>
-        ) : null}
+      <Reveal variant="scale" className="mt-10">
+        <Card strong className="flex flex-col gap-5">
+          {error ? (
+            <Notice tone="critical">{error}</Notice>
+          ) : null}
 
-        <div className="flex flex-col gap-3">
-          <Eyebrow>Your session</Eyebrow>
-          <p className="text-[0.95rem] leading-relaxed text-primary">
-            You appear as <strong className="font-semibold">{ROLE_LABELS[userRole]}</strong> before{" "}
-            <strong className="font-semibold">{AI_ROLE_LABELS[aiRole]}</strong> at{" "}
-            <strong className="font-semibold">{difficulty}</strong> difficulty, in{" "}
-            <strong className="font-semibold">{MODE_LABELS[mode]}</strong>, for{" "}
-            <strong className="font-semibold">
-              {durationMinutes === 0 ? "unlimited practice" : `${durationMinutes} minutes`}
-            </strong>
-            .
-          </p>
-          <ul className="flex flex-wrap gap-x-5 gap-y-2 text-[0.8rem] text-secondary">
-            <li className="inline-flex items-center gap-2">
-              {mode === "text" ? (
-                <IconTranscript className="size-4 text-tertiary" />
-              ) : (
-                <IconMic className="size-4 text-tertiary" />
-              )}
-              {mode === "text" ? "Typed submissions" : "Spoken submissions with live transcript"}
-            </li>
-            {mode === "voice-camera" && cameraEnabled ? (
+          <div className="flex flex-col gap-3">
+            <Eyebrow>Your session</Eyebrow>
+            <p className="text-[0.95rem] leading-relaxed text-primary">
+              You appear as <strong className="font-semibold">{ROLE_LABELS[userRole]}</strong> before{" "}
+              <strong className="font-semibold">{AI_ROLE_LABELS[aiRole]}</strong> at{" "}
+              <strong className="font-semibold">{difficulty}</strong> difficulty, in{" "}
+              <strong className="font-semibold">{MODE_LABELS[mode]}</strong>, for{" "}
+              <strong className="font-semibold">
+                {durationMinutes === 0 ? "unlimited practice" : `${durationMinutes} minutes`}
+              </strong>
+              .
+            </p>
+            <ul className="flex flex-wrap gap-x-5 gap-y-2 text-[0.8rem] text-secondary">
               <li className="inline-flex items-center gap-2">
-                <IconCamera className="size-4 text-tertiary" />
-                Optional camera self-view
+                {mode === "text" ? (
+                  <IconTranscript className="size-4 text-tertiary" />
+                ) : (
+                  <IconMic className="size-4 text-tertiary" />
+                )}
+                {mode === "text" ? "Typed submissions" : "Spoken submissions with live transcript"}
               </li>
-            ) : null}
-            <li className="inline-flex items-center gap-2">
-              {hideJudgment ? (
-                <IconShield className="size-4 text-tertiary" />
-              ) : (
-                <IconSparkle className="size-4 text-tertiary" />
-              )}
-              {hideJudgment ? "Judgment hidden" : "Judgment visible"}
-            </li>
-          </ul>
-        </div>
+              {mode === "voice-camera" && cameraEnabled ? (
+                <li className="inline-flex items-center gap-2">
+                  <IconCamera className="size-4 text-tertiary" />
+                  Optional camera self-view
+                </li>
+              ) : null}
+              <li className="inline-flex items-center gap-2">
+                {hideJudgment ? (
+                  <IconShield className="size-4 text-tertiary" />
+                ) : (
+                  <IconSparkle className="size-4 text-tertiary" />
+                )}
+                {hideJudgment ? "Judgment hidden" : "Judgment visible"}
+              </li>
+            </ul>
+          </div>
 
-        {!signedIn ? (
-          <Notice tone="neutral" icon={<IconShield className="size-4" />}>
-            You are practising as a guest. This session works fully, but the transcript and
-            scorecard stay in this browser and are not saved to an account.{" "}
-            <Link
-              href={`/signin?next=${encodeURIComponent(`/practice?case=${data.slug}`)}`}
-              className="font-medium underline decoration-[var(--hairline-strong)] underline-offset-4"
-            >
-              Sign in
-            </Link>{" "}
-            to keep your history.
-          </Notice>
-        ) : null}
+          {!signedIn ? (
+            <Notice tone="neutral" icon={<IconShield className="size-4" />}>
+              You are practising as a guest. This session works fully, but the transcript and
+              scorecard stay in this browser and are not saved to an account.{" "}
+              <Link
+                href={`/signin?next=${encodeURIComponent(`/practice?case=${data.slug}`)}`}
+                className="font-medium underline decoration-[var(--hairline-strong)] underline-offset-4"
+              >
+                Sign in
+              </Link>{" "}
+              to keep your history.
+            </Notice>
+          ) : null}
 
-        <div className="flex flex-wrap items-center gap-3">
-          <Button size="lg" onClick={enter} disabled={submitting}>
-            <IconGavel className="size-[18px]" />
-            {submitting ? "Opening the courtroom…" : "Enter Courtroom"}
-          </Button>
-          <Button variant="ghost" size="lg" onClick={() => router.push("/cases")}>
-            Pick another case
-          </Button>
-        </div>
-      </Card>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button size="lg" onClick={enter} disabled={submitting}>
+              <IconGavel className="size-[18px]" />
+              {submitting ? "Opening the courtroom…" : "Enter Courtroom"}
+            </Button>
+            <Button variant="ghost" size="lg" onClick={() => router.push("/cases")}>
+              Pick another case
+            </Button>
+          </div>
+        </Card>
+      </Reveal>
     </div>
   );
 }

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { Logo } from "@/components/brand/Logo";
 import { Card } from "@/components/ui/primitives";
+import { Reveal } from "@/components/ui/Reveal";
 
 /** Shared, centred shell for the sign-in, sign-up and reset screens. */
 export function AuthPanel({
@@ -17,7 +18,7 @@ export function AuthPanel({
 }) {
   return (
     <div className="mx-auto flex w-full max-w-md flex-col gap-6 px-4 py-14 sm:py-20">
-      <div className="flex flex-col items-center gap-5 text-center">
+      <Reveal variant="up" className="flex flex-col items-center gap-5 text-center">
         <Link href="/" aria-label="Benchroom home">
           <Logo showTagline />
         </Link>
@@ -27,13 +28,19 @@ export function AuthPanel({
           </h1>
           <p className="text-pretty text-[0.9rem] leading-relaxed text-secondary">{description}</p>
         </div>
-      </div>
+      </Reveal>
 
-      <Card strong className="flex flex-col gap-5">
-        {children}
-      </Card>
+      <Reveal variant="up" delay={90}>
+        <Card strong className="flex flex-col gap-5">
+          {children}
+        </Card>
+      </Reveal>
 
-      {footer ? <div className="text-center text-[0.85rem] text-secondary">{footer}</div> : null}
+      {footer ? (
+        <Reveal variant="up" delay={160} className="text-center text-[0.85rem] text-secondary">
+          {footer}
+        </Reveal>
+      ) : null}
     </div>
   );
 }

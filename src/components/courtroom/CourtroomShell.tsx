@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/primitives";
 import { TextArea, SegmentedControl, Select } from "@/components/ui/form";
 import { Modal } from "@/components/ui/Modal";
+import { Reveal } from "@/components/ui/Reveal";
 import { Logo } from "@/components/brand/Logo";
 import {
   IconCamera,
@@ -686,7 +687,7 @@ export function CourtroomShell({
           onClose={() => setDrawer(null)}
           label="Case and bench"
         >
-          <div className="flex flex-col gap-6">
+          <Reveal variant="up" className="flex flex-col gap-6">
             <div className="flex flex-col gap-3">
               <Eyebrow>Before the court</Eyebrow>
               <h1 className="text-[1.05rem] font-semibold leading-snug tracking-[-0.02em] text-primary">
@@ -805,7 +806,7 @@ export function CourtroomShell({
                 </div>
               ) : null}
             </div>
-          </div>
+          </Reveal>
         </SidePanel>
 
         {/* Centre column */}
@@ -834,8 +835,14 @@ export function CourtroomShell({
 
           {/* Conversation */}
           <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
-            <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
+            <div
+              className={cn(
+                "mx-auto flex w-full max-w-3xl flex-col gap-5",
+                running && !ended && "animate-rise",
+              )}
+            >
               {!running && !ended ? (
+                <Reveal variant="up">
                 <div className="glass sheen relative flex flex-col gap-4 rounded-2xl p-5">
                   <div className="flex flex-col gap-1.5">
                     <Eyebrow>You are in the courtroom</Eyebrow>
@@ -870,6 +877,7 @@ export function CourtroomShell({
                     </span>
                   </div>
                 </div>
+                </Reveal>
               ) : null}
 
               <ConversationList turns={turns} />
@@ -1052,7 +1060,7 @@ export function CourtroomShell({
           onClose={() => setDrawer(null)}
           label="Session"
         >
-          <div className="flex flex-col gap-6">
+          <Reveal variant="up" className="flex flex-col gap-6">
             {/* Timer */}
             <div className="flex flex-col gap-3">
               <Eyebrow>Session timer</Eyebrow>
@@ -1267,7 +1275,7 @@ export function CourtroomShell({
                   : "Kept in this browser only — sign in to save sessions."}
               </p>
             </div>
-          </div>
+          </Reveal>
         </SidePanel>
       </div>
 

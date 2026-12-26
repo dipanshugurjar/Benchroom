@@ -29,6 +29,7 @@ import {
   IconScales,
 } from "@/components/ui/Icons";
 import { SessionList, type DashboardSession } from "@/components/dashboard/SessionList";
+import { Reveal } from "@/components/ui/Reveal";
 import { difficultyTone, formatDurationWords } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -146,7 +147,7 @@ export default async function DashboardPage() {
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
-      <header className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+      <Reveal as="header" variant="up" className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex flex-col gap-2">
           <Eyebrow>Performance</Eyebrow>
           <h1 className="text-balance text-[1.9rem] font-semibold leading-[1.12] tracking-[-0.035em] text-primary sm:text-[2.2rem]">
@@ -161,10 +162,10 @@ export default async function DashboardPage() {
           <IconGavel className="size-[18px]" />
           Start New Moot
         </ButtonLink>
-      </header>
+      </Reveal>
 
       {/* Stats */}
-      <section aria-label="Practice statistics" className="mt-8">
+      <Reveal as="section" aria-label="Practice statistics" variant="up" delay={90} className="mt-8">
         <Card strong className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-5">
           <Stat
             label="Average score"
@@ -180,11 +181,12 @@ export default async function DashboardPage() {
           <Stat label="Cases completed" value={casesCompleted} />
           <Stat label="Bookmarked cases" value={bookmarks.length} />
         </Card>
-      </section>
+      </Reveal>
 
       {/* Trend + improvement */}
       <div className="mt-6 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-        <Card className="flex flex-col gap-5">
+        <Reveal variant="up" delay={140} className="h-full">
+        <Card className="flex h-full flex-col gap-5">
           <div className="flex items-center justify-between gap-3">
             <span className="inline-flex items-center gap-2 text-tertiary">
               <IconChart className="size-4" />
@@ -207,8 +209,10 @@ export default async function DashboardPage() {
             />
           )}
         </Card>
+        </Reveal>
 
-        <Card className="flex flex-col gap-4">
+        <Reveal variant="up" delay={200} className="h-full">
+        <Card className="flex h-full flex-col gap-4">
           <span className="inline-flex items-center gap-2 text-tertiary">
             <IconScales className="size-4" />
             <Eyebrow>Areas for improvement</Eyebrow>
@@ -232,19 +236,20 @@ export default async function DashboardPage() {
             </p>
           )}
         </Card>
+        </Reveal>
       </div>
 
       {/* Session history */}
-      <section aria-label="Session history" className="mt-12 flex flex-col gap-5">
+      <Reveal as="section" aria-label="Session history" variant="up" className="mt-12 flex flex-col gap-5">
         <SectionHeading
           title="Session history"
           description="Full transcripts and scorecards for every moot you have practised."
         />
         <SessionList sessions={modelled} />
-      </section>
+      </Reveal>
 
       {/* Bookmarks */}
-      <section aria-label="Bookmarked cases" className="mt-12 flex flex-col gap-5">
+      <Reveal as="section" aria-label="Bookmarked cases" variant="up" className="mt-12 flex flex-col gap-5">
         <SectionHeading
           title="Bookmarked cases"
           description="Cases you have saved from the library."
@@ -286,12 +291,14 @@ export default async function DashboardPage() {
             })}
           </ul>
         )}
-      </section>
+      </Reveal>
 
-      <Notice tone="neutral" className="mt-10">
-        Scores shown here are practice feedback produced by Benchroom. They are not official
-        competition results and carry no legal weight.
-      </Notice>
+      <Reveal variant="up">
+        <Notice tone="neutral" className="mt-10">
+          Scores shown here are practice feedback produced by Benchroom. They are not official
+          competition results and carry no legal weight.
+        </Notice>
+      </Reveal>
     </div>
   );
 }

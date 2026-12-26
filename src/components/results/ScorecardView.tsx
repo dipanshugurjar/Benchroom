@@ -13,6 +13,7 @@ import {
   Stat,
 } from "@/components/ui/primitives";
 import { Modal } from "@/components/ui/Modal";
+import { Reveal } from "@/components/ui/Reveal";
 import {
   IconArrowRight,
   IconChart,
@@ -264,7 +265,7 @@ export function ScorecardView({
   return (
     <div className="flex flex-col gap-8">
       {/* Header */}
-      <header className="flex flex-col gap-4">
+      <Reveal as="header" variant="up" className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={live ? "accent" : "caution"}>
             {live ? "Live AI session" : "Demo mode session"}
@@ -286,13 +287,16 @@ export function ScorecardView({
           </h1>
           <p className="text-[0.85rem] text-tertiary">{meta.citation}</p>
         </div>
-      </header>
+      </Reveal>
 
-      <Notice tone="neutral" icon={<IconSparkle className="size-4" />}>
-        {SCORECARD_DISCLAIMER}
-      </Notice>
+      <Reveal variant="up" delay={80}>
+        <Notice tone="neutral" icon={<IconSparkle className="size-4" />}>
+          {SCORECARD_DISCLAIMER}
+        </Notice>
+      </Reveal>
 
       {/* Overall */}
+      <Reveal variant="scale" delay={120}>
       <Card strong className="flex flex-col gap-6 sm:flex-row sm:items-center sm:gap-8">
         <ScoreRing value={scorecard.overall} max={scorecard.scoredMax} />
         <div className="flex min-w-0 flex-1 flex-col gap-4">
@@ -319,8 +323,10 @@ export function ScorecardView({
           </dl>
         </div>
       </Card>
+      </Reveal>
 
       {/* Methodology */}
+      <Reveal variant="up">
       <Card className="flex flex-col gap-3">
         <Eyebrow>How this score was calculated</Eyebrow>
         <p className="text-[0.875rem] leading-relaxed text-secondary">{scorecard.methodology}</p>
@@ -337,9 +343,10 @@ export function ScorecardView({
           </ul>
         ) : null}
       </Card>
+      </Reveal>
 
       {/* Criteria */}
-      <section aria-labelledby="criteria-heading" className="flex flex-col gap-4">
+      <Reveal as="section" aria-labelledby="criteria-heading" variant="up" className="flex flex-col gap-4">
         <h2 id="criteria-heading" className="text-[1.15rem] font-semibold tracking-[-0.025em] text-primary">
           Criterion by criterion
         </h2>
@@ -391,11 +398,12 @@ export function ScorecardView({
             above reflects that, and no score is invented to fill the gap.
           </Notice>
         )}
-      </section>
+      </Reveal>
 
       {/* Strongest / weakest */}
       <div className="grid gap-4 sm:grid-cols-2">
-        <Card className="flex flex-col gap-3">
+        <Reveal variant="up" className="h-full">
+        <Card className="flex h-full flex-col gap-3">
           <span className="inline-flex items-center gap-2 text-tertiary">
             <IconCheck className="size-4 text-[var(--accent)]" />
             <Eyebrow>Strongest argument</Eyebrow>
@@ -413,8 +421,10 @@ export function ScorecardView({
             <p className="text-[0.85rem] text-tertiary">None identified in this session.</p>
           )}
         </Card>
+        </Reveal>
 
-        <Card className="flex flex-col gap-3">
+        <Reveal variant="up" delay={80} className="h-full">
+        <Card className="flex h-full flex-col gap-3">
           <span className="inline-flex items-center gap-2 text-tertiary">
             <IconClose className="size-4" />
             <Eyebrow>Weakest argument</Eyebrow>
@@ -432,10 +442,11 @@ export function ScorecardView({
             <p className="text-[0.85rem] text-tertiary">None identified in this session.</p>
           )}
         </Card>
+        </Reveal>
       </div>
 
       {/* Missed issues */}
-      <section aria-labelledby="missed-heading" className="flex flex-col gap-3">
+      <Reveal as="section" aria-labelledby="missed-heading" variant="up" className="flex flex-col gap-3">
         <h2 id="missed-heading" className="text-[1.15rem] font-semibold tracking-[-0.025em] text-primary">
           Issues you did not reach
         </h2>
@@ -455,11 +466,11 @@ export function ScorecardView({
             Every issue before the court was addressed at least in passing. Well covered.
           </p>
         )}
-      </section>
+      </Reveal>
 
       {/* Incorrect references */}
       {scorecard.incorrectReferences.length ? (
-        <section aria-labelledby="incorrect-heading" className="flex flex-col gap-3">
+        <Reveal as="section" aria-labelledby="incorrect-heading" variant="up" className="flex flex-col gap-3">
           <h2
             id="incorrect-heading"
             className="text-[1.15rem] font-semibold tracking-[-0.025em] text-primary"
@@ -480,12 +491,13 @@ export function ScorecardView({
               </li>
             ))}
           </ul>
-        </section>
+        </Reveal>
       ) : null}
 
       {/* Improvements and counterarguments */}
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card className="flex flex-col gap-3">
+        <Reveal variant="up" className="h-full">
+        <Card className="flex h-full flex-col gap-3">
           <span className="inline-flex items-center gap-2 text-tertiary">
             <IconChart className="size-4" />
             <Eyebrow>Suggested improvements</Eyebrow>
@@ -503,8 +515,10 @@ export function ScorecardView({
             <p className="text-[0.85rem] text-tertiary">No specific improvements were identified.</p>
           )}
         </Card>
+        </Reveal>
 
-        <Card className="flex flex-col gap-3">
+        <Reveal variant="up" delay={80} className="h-full">
+        <Card className="flex h-full flex-col gap-3">
           <span className="inline-flex items-center gap-2 text-tertiary">
             <IconScales className="size-4" />
             <Eyebrow>Counterarguments to prepare</Eyebrow>
@@ -522,10 +536,12 @@ export function ScorecardView({
             <p className="text-[0.85rem] text-tertiary">No counterarguments were suggested.</p>
           )}
         </Card>
+        </Reveal>
       </div>
 
       {/* Stronger argument example */}
       {scorecard.strongerArgumentExample ? (
+        <Reveal variant="up">
         <Card className="flex flex-col gap-3">
           <span className="inline-flex items-center gap-2 text-tertiary">
             <IconGavel className="size-4" />
@@ -538,10 +554,12 @@ export function ScorecardView({
             {scorecard.strongerArgumentExample.text}
           </p>
         </Card>
+        </Reveal>
       ) : null}
 
       {/* Presentation */}
       {scorecard.presentation ? (
+        <Reveal variant="up">
         <Card className="flex flex-col gap-3">
           <span className="inline-flex items-center gap-2 text-tertiary">
             <IconTranscript className="size-4" />
@@ -597,9 +615,11 @@ export function ScorecardView({
             personality, honesty, emotion or competence from your voice or appearance.
           </p>
         </Card>
+        </Reveal>
       ) : null}
 
       {/* Actions */}
+      <Reveal variant="scale">
       <Card strong className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-3">
           <ButtonLink href={practiceHref} size="lg">
@@ -634,6 +654,7 @@ export function ScorecardView({
           View session transcript
         </Button>
       </Card>
+      </Reveal>
 
       <TranscriptModal
         open={transcriptOpen}

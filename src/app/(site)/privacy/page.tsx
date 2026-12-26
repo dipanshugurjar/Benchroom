@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ButtonLink, Card, Eyebrow, Notice, SectionHeading } from "@/components/ui/primitives";
+import { Reveal } from "@/components/ui/Reveal";
 import { IconCheck, IconGavel, IconShield } from "@/components/ui/Icons";
 import { SCORECARD_DISCLAIMER, SOURCE_NOTICE } from "@/lib/types";
 
@@ -12,19 +13,19 @@ export const metadata: Metadata = {
 
 function Block({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="flex flex-col gap-3">
+    <Reveal as="section" variant="up" className="flex flex-col gap-3">
       <h2 className="text-[1.1rem] font-semibold tracking-[-0.02em] text-primary">{title}</h2>
       <div className="flex flex-col gap-3 text-[0.92rem] leading-relaxed text-secondary">
         {children}
       </div>
-    </section>
+    </Reveal>
   );
 }
 
 export default function PrivacyPage() {
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6 sm:py-14">
-      <header className="flex flex-col gap-3">
+      <Reveal as="header" variant="up" className="flex flex-col gap-3">
         <Eyebrow>Privacy</Eyebrow>
         <h1 className="text-balance text-[1.8rem] font-semibold leading-[1.14] tracking-[-0.035em] text-primary sm:text-[2.1rem]">
           Privacy and recording
@@ -33,12 +34,14 @@ export default function PrivacyPage() {
           Benchroom is built so that you can practise freely. Nothing about your voice or your
           appearance is recorded, profiled or stored by default.
         </p>
-      </header>
+      </Reveal>
 
-      <Notice tone="neutral" icon={<IconShield className="size-4" />} className="mt-8">
-        The plain summary: your microphone and camera are processed inside your browser. Only the
-        text transcript of a session is kept, and only for your own account.
-      </Notice>
+      <Reveal variant="up" delay={80}>
+        <Notice tone="neutral" icon={<IconShield className="size-4" />} className="mt-8">
+          The plain summary: your microphone and camera are processed inside your browser. Only the
+          text transcript of a session is kept, and only for your own account.
+        </Notice>
+      </Reveal>
 
       <div className="mt-10 flex flex-col gap-10">
         <Block title="Microphone audio">
@@ -127,6 +130,7 @@ export default function PrivacyPage() {
           </div>
         </Block>
 
+        <Reveal variant="scale">
         <Card className="flex flex-col gap-3">
           <SectionHeading title="A note on scoring and legal content" />
           <p className="text-[0.88rem] leading-relaxed text-secondary">{SCORECARD_DISCLAIMER}</p>
@@ -143,6 +147,7 @@ export default function PrivacyPage() {
             lists a source for every case.
           </p>
         </Card>
+        </Reveal>
       </div>
     </div>
   );
