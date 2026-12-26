@@ -1,0 +1,50 @@
+{# Shared class helpers and small element macros, ported from
+   `src/components/ui/primitives.tsx`. Macros here return class strings so the
+   call site keeps full control of the element; compose them inside your own
+   markup. #}
+
+{%- set BTN_VARIANTS = {
+  'primary': 'bg-primary text-inverse border border-transparent shadow-[var(--shadow-ambient),inset_0_1px_0_rgba(255,255,255,0.18)] hover:-translate-y-px hover:opacity-90 active:translate-y-0 active:opacity-100',
+  'secondary': 'glass text-primary hover:bg-[var(--surface-glass-strong)]',
+  'ghost': 'bg-transparent text-secondary hover:text-primary hover:bg-[var(--surface-sunken)] border border-transparent',
+  'quiet': 'bg-[var(--surface-sunken)] text-primary border border-hairline hover:border-hairline-strong',
+  'danger': 'bg-transparent text-[#b3261e] border border-[color-mix(in_oklab,#b3261e_38%,transparent)] hover:bg-[color-mix(in_oklab,#b3261e_10%,transparent)]'
+} -%}
+{%- set BTN_SIZES = {
+  'sm': 'h-8 px-3 text-[0.8rem] gap-1.5 rounded-full',
+  'md': 'h-10 px-4 text-[0.875rem] gap-2 rounded-full',
+  'lg': 'h-12 px-6 text-[0.95rem] gap-2.5 rounded-full',
+  'icon': 'size-10 rounded-full justify-center'
+} -%}
+
+{% macro btn(variant='primary', size='md', extra='') -%}
+inline-flex select-none items-center justify-center font-medium tracking-[-0.01em] transition-[background-color,color,opacity,box-shadow,transform,border-color] duration-200 ease-[var(--ease-out-soft)] disabled:cursor-not-allowed disabled:opacity-45 active:translate-y-[0.5px] {{ BTN_VARIANTS.get(variant, BTN_VARIANTS['primary']) }} {{ BTN_SIZES.get(size, BTN_SIZES['md']) }} {{ extra }}
+{%- endmacro %}
+
+{%- set TONES = {
+  'neutral': 'text-secondary border-hairline bg-[var(--surface-sunken)]',
+  'accent': 'text-[color-mix(in_oklab,var(--accent)_82%,var(--text-primary))] border-[color-mix(in_oklab,var(--accent)_34%,transparent)] bg-[var(--accent-soft)]',
+  'positive': 'text-[color-mix(in_oklab,#3a5748_82%,var(--text-primary))] border-[color-mix(in_oklab,#3a5748_34%,transparent)] bg-[color-mix(in_oklab,#3a5748_12%,transparent)]',
+  'caution': 'text-[color-mix(in_oklab,#8a6531_82%,var(--text-primary))] border-[color-mix(in_oklab,#8a6531_34%,transparent)] bg-[color-mix(in_oklab,#8a6531_12%,transparent)]',
+  'critical': 'text-[color-mix(in_oklab,#b3261e_84%,var(--text-primary))] border-[color-mix(in_oklab,#b3261e_34%,transparent)] bg-[color-mix(in_oklab,#b3261e_10%,transparent)]'
+} -%}
+
+{% macro badge_cls(tone='neutral', extra='') -%}
+inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[0.7rem] font-medium leading-none tracking-[0.01em] {{ TONES.get(tone, TONES['neutral']) }} {{ extra }}
+{%- endmacro %}
+
+{% macro notice_cls(tone='neutral', extra='') -%}
+flex gap-3 rounded-xl border px-4 py-3 text-[0.82rem] leading-relaxed {{ TONES.get(tone, TONES['neutral']) }} {{ extra }}
+{%- endmacro %}
+
+{% macro card_cls(strong=False, inset=True, interactive=False, extra='') -%}
+{{ 'glass-strong' if strong else 'glass' }} relative overflow-hidden rounded-2xl {{ 'lift sweep linger-ring' if interactive else '' }} {{ 'p-5 sm:p-6' if inset else '' }} {{ extra }}
+{%- endmacro %}
+
+{% macro eyebrow_cls(extra='') -%}
+text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-tertiary {{ extra }}
+{%- endmacro %}
+
+{% macro field_cls(extra='') -%}
+w-full rounded-xl border border-hairline bg-[var(--surface-sunken)] px-3.5 py-2.5 text-[0.9rem] text-primary placeholder:text-tertiary outline-none transition-[border-color,box-shadow,background-color] duration-200 focus:border-[color-mix(in_oklab,var(--accent)_46%,transparent)] focus:bg-[var(--surface-solid)] {{ extra }}
+{%- endmacro %}

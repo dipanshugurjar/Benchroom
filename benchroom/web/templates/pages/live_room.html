@@ -1,0 +1,276 @@
+{% extends "site.html" %}
+{% from "partials/ui.html" import btn, notice_cls, card_cls, badge_cls %}
+
+{# Ported from `src/components/live/LiveRoomView.tsx` (plus the `VideoTile`,
+   `MessageRow` and `SeatPicker` sub-components). The server has only the room
+   id; `live.js` reads the seat from session storage, polls the room and drives
+   every dynamic part below. #}
+
+{% block title %}Live moot — Benchroom{% endblock %}
+{% block description %}Live 1v1 moot room: two counsel, one AI bench, with camera, voice and text in one place.{% endblock %}
+
+{% set seg_base = 'rounded-full px-3 py-1.5 text-[0.78rem] font-medium transition-colors duration-200' %}
+{% set seg_active = seg_base ~ ' bg-[var(--surface-solid)] text-primary shadow-[var(--shadow-ambient)]' %}
+{% set seg_idle = seg_base ~ ' text-tertiary hover:text-secondary' %}
+
+{% block content %}
+<div class="mx-auto w-full max-w-6xl px-4 py-4 sm:px-6 sm:py-8" data-room data-room-id="{{ room_id }}">
+
+  {# -------- Loading -------- #}
+  <div data-room-loading class="mx-auto w-full max-w-md px-4 py-16 text-center text-[0.85rem] text-tertiary">
+    Entering the courtroom…
+  </div>
+
+  {# -------- No seat held yet -------- #}
+  <div data-room-noseat hidden class="mx-auto w-full max-w-md px-4 py-14">
+    <div data-room-peek-error hidden>
+      <div class="{{ card_cls(extra='flex flex-col items-center gap-3 text-center') }}">
+        <div class="{{ notice_cls('critical') }}">
+          <div class="flex flex-col gap-1"><span class="text-pretty opacity-90">That moot room does not exist.</span></div>
+        </div>
+        <a href="/live" class="text-[0.85rem] text-secondary underline-offset-4 hover:underline">Back to the lobby</a>
+      </div>
+    </div>
+
+    <div data-seat-picker hidden class="reveal" data-reveal data-variant="up">
+      <div class="{{ card_cls(extra='mx-auto flex w-full max-w-md flex-col gap-5') }}">
+        <div class="flex flex-col gap-2">
+          <p class="text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-tertiary">Live moot</p>
+          <h1 class="text-balance text-[1.35rem] font-semibold leading-snug text-primary" data-seat-topic>Live moot</h1>
+          <p class="text-[0.85rem] text-secondary" data-seat-free></p>
+        </div>
+
+        <div data-seat-full hidden class="{{ notice_cls('caution') }}">
+          <div class="flex flex-col gap-1"><span class="text-pretty opacity-90">This moot already has both counsel. Ask the host to open a new room if you want to argue.</span></div>
+        </div>
+
+        <div data-seat-open class="flex flex-col gap-5">
+          <div class="flex flex-col gap-2">
+            <label for="seat-name" class="flex items-baseline justify-between gap-3 text-[0.82rem] font-medium text-primary"><span>Your name</span></label>
+            <input id="seat-name" name="seat-name" type="text" autocomplete="name" maxlength="60" placeholder="e.g. R. Iyer" class="w-full rounded-xl border border-hairline bg-[var(--surface-sunken)] px-3.5 py-2.5 text-[0.9rem] text-primary placeholder:text-tertiary outline-none transition-[border-color,box-shadow,background-color] duration-200 focus:border-[color-mix(in_oklab,var(--accent)_46%,transparent)] focus:bg-[var(--surface-solid)]" />
+          </div>
+          <div class="flex flex-col gap-2">
+            <span class="text-[0.82rem] font-medium text-primary">Your side</span>
+            <div role="radiogroup" aria-label="Your side" class="inline-flex flex-wrap gap-0.5 rounded-full border border-hairline bg-[var(--surface-glass-subtle)] p-0.5 backdrop-blur-xl" data-seat-side></div>
+          </div>
+          <div data-seat-error hidden class="{{ notice_cls('critical') }}">
+            <div class="flex flex-col gap-1"><span class="text-pretty opacity-90" data-seat-error-text></span></div>
+          </div>
+          <button type="button" data-seat-take class="{{ btn('primary', 'lg') }}" data-idle="Take the seat" data-busy="Taking the seat…">
+            {{ icon('gavel', 'size-4') }}
+            <span data-seat-take-label>Take the seat</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <p data-room-opening hidden class="text-center text-[0.85rem] text-tertiary">Opening the room…</p>
+  </div>
+
+  {# -------- Seated -------- #}
+  <div data-room-seated hidden>
+    <div class="reveal flex flex-wrap items-start gap-2 sm:items-center sm:gap-3" data-reveal data-variant="up">
+      <div class="min-w-0 flex-1">
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <span data-room-status class="{{ badge_cls('caution') }}">Waiting for counsel</span>
+          <span data-room-engine hidden class="{{ badge_cls('neutral') }}"></span>
+          <span class="text-[0.75rem] text-tertiary">Room</span>
+          <span class="rounded-md bg-[var(--surface-sunken)] px-2 py-0.5 font-mono text-[0.78rem] tracking-[0.18em] text-secondary">{{ room_id }}</span>
+        </div>
+        <h1 class="mt-2 text-balance text-[1.15rem] font-semibold leading-snug text-primary sm:text-[1.35rem]" data-room-topic>Live moot</h1>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button type="button" data-room-voice aria-label="Voice the bench aloud" title="Bench voice off"
+                data-active-class="{{ btn('quiet', 'icon') }}" data-idle-class="{{ btn('ghost', 'icon') }}"
+                class="{{ btn('ghost', 'icon') }}">
+          <span data-room-voice-on hidden>{{ icon('volume', 'size-[18px]') }}</span>
+          <span data-room-voice-off>{{ icon('volume-off', 'size-[18px]') }}</span>
+        </button>
+        <button type="button" data-room-copy class="{{ btn('secondary', 'sm') }}">
+          <span data-room-copy-check hidden>{{ icon('check', 'size-4') }}</span>
+          <span data-room-copy-label>Copy invite</span>
+        </button>
+      </div>
+    </div>
+
+    <div data-room-error hidden class="{{ notice_cls('critical', 'mt-4') }}">
+      <div class="flex flex-col gap-1"><span class="text-pretty opacity-90" data-room-error-text></span></div>
+    </div>
+    <div data-room-media-error hidden class="{{ notice_cls('caution', 'mt-4') }}">
+      <div class="flex flex-col gap-1"><span class="text-pretty opacity-90" data-room-media-error-text></span></div>
+    </div>
+    <div data-room-peer-failed hidden class="{{ notice_cls('caution', 'mt-4') }}">
+      <div class="flex flex-col gap-1"><span class="text-pretty opacity-90">The direct video link dropped. Reconnecting the call — you can keep arguing over text meanwhile.</span></div>
+    </div>
+    <div data-room-notice hidden class="{{ notice_cls('neutral', 'mt-4') }}">
+      <div class="flex flex-col gap-1"><span class="text-pretty opacity-90" data-room-notice-text></span></div>
+    </div>
+
+    <div class="mt-4 grid gap-4 sm:mt-5 sm:gap-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+      {# Left: video + controls #}
+      <div class="reveal flex flex-col gap-3 sm:gap-4" data-reveal data-variant="up" style="transition-delay: 90ms">
+        <div class="grid grid-cols-2 gap-2 sm:gap-3">
+          {# Peer tile #}
+          <div data-tile="peer" class="relative aspect-video min-w-0 overflow-hidden rounded-xl border border-hairline bg-[var(--surface-sunken)] sm:rounded-2xl">
+            <video data-peer-video autoplay playsinline class="size-full object-cover" hidden></video>
+            <div data-peer-placeholder class="grid size-full place-items-center px-2">
+              <div class="flex flex-col items-center gap-1.5 text-center sm:gap-2">
+                <span data-peer-avatar class="grid size-10 place-items-center rounded-full bg-[var(--surface-glass-subtle)] text-[0.95rem] font-semibold text-secondary sm:size-14 sm:text-[1.1rem]">{{ icon('user', 'size-5 sm:size-6') }}</span>
+                <p data-peer-placeholder-text class="text-[0.72rem] leading-snug text-secondary sm:text-[0.82rem]">Waiting for the other counsel…</p>
+              </div>
+            </div>
+            <div class="absolute inset-x-2 bottom-2 flex items-center gap-1.5 sm:inset-x-2.5 sm:bottom-2.5 sm:gap-2">
+              <span class="flex min-w-0 items-center gap-1 rounded-full bg-[color-mix(in_oklab,black_55%,transparent)] px-2 py-1 text-[0.68rem] font-medium text-white backdrop-blur-sm sm:gap-1.5 sm:px-2.5 sm:text-[0.72rem]">
+                <span data-peer-side>Counsel</span>
+                <span class="opacity-70">·</span>
+                <span class="max-w-[4.5rem] truncate sm:max-w-[7rem]" data-peer-name>Opponent</span>
+              </span>
+              <span class="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
+                <span data-peer-mic class="grid size-5 place-items-center rounded-full bg-[color-mix(in_oklab,black_55%,transparent)] text-white backdrop-blur-sm sm:size-6" aria-label="Microphone off">
+                  <span data-peer-mic-on hidden>{{ icon('mic', 'size-3.5') }}</span>
+                  <span data-peer-mic-off>{{ icon('mic-off', 'size-3.5') }}</span>
+                </span>
+                <span data-peer-camera hidden class="hidden size-6 place-items-center rounded-full bg-[color-mix(in_oklab,black_55%,transparent)] text-white backdrop-blur-sm sm:grid">
+                  {{ icon('camera', 'size-3.5') }}
+                </span>
+              </span>
+            </div>
+            <span data-peer-dot class="absolute right-2.5 top-2.5 size-2.5 rounded-full bg-[#8a8f98]" aria-label="Opponent offline" title="Offline"></span>
+          </div>
+
+          {# Self tile #}
+          <div data-tile="self" class="relative aspect-video min-w-0 overflow-hidden rounded-xl border border-hairline bg-[var(--surface-sunken)] sm:rounded-2xl">
+            <video data-self-video autoplay playsinline muted class="size-full object-cover" hidden></video>
+            <div data-self-placeholder class="grid size-full place-items-center px-2">
+              <div class="flex flex-col items-center gap-1.5 text-center sm:gap-2">
+                <span data-self-avatar class="grid size-10 place-items-center rounded-full bg-[var(--surface-glass-subtle)] text-[0.95rem] font-semibold text-secondary sm:size-14 sm:text-[1.1rem]">{{ icon('user', 'size-5 sm:size-6') }}</span>
+                <p data-self-placeholder-text class="text-[0.72rem] leading-snug text-secondary sm:text-[0.82rem]">Camera off</p>
+              </div>
+            </div>
+            <div class="absolute inset-x-2 bottom-2 flex items-center gap-1.5 sm:inset-x-2.5 sm:bottom-2.5 sm:gap-2">
+              <span class="flex min-w-0 items-center gap-1 rounded-full bg-[color-mix(in_oklab,black_55%,transparent)] px-2 py-1 text-[0.68rem] font-medium text-white backdrop-blur-sm sm:gap-1.5 sm:px-2.5 sm:text-[0.72rem]">
+                <span data-self-side>Counsel</span>
+                <span class="opacity-70">·</span>
+                <span class="max-w-[4.5rem] truncate sm:max-w-[7rem]" data-self-name>You</span>
+              </span>
+              <span class="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
+                <span data-self-mic class="grid size-5 place-items-center rounded-full bg-[color-mix(in_oklab,black_55%,transparent)] text-white backdrop-blur-sm sm:size-6" aria-label="Microphone on">
+                  <span data-self-mic-on>{{ icon('mic', 'size-3.5') }}</span>
+                  <span data-self-mic-off hidden>{{ icon('mic-off', 'size-3.5') }}</span>
+                </span>
+                <span data-self-camera hidden class="hidden size-6 place-items-center rounded-full bg-[color-mix(in_oklab,black_55%,transparent)] text-white backdrop-blur-sm sm:grid">
+                  {{ icon('camera', 'size-3.5') }}
+                </span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="{{ card_cls(inset=False, extra='flex flex-wrap items-center gap-2 p-3') }}">
+          <button type="button" data-room-mic
+                  data-active-class="{{ btn('quiet', 'sm') }}" data-idle-class="{{ btn('danger', 'sm') }}"
+                  class="{{ btn('quiet', 'sm') }}">
+            <span data-room-mic-on>{{ icon('mic', 'size-4') }}</span>
+            <span data-room-mic-off hidden>{{ icon('mic-off', 'size-4') }}</span>
+            <span data-room-mic-label>Mic on</span>
+          </button>
+          <button type="button" data-room-camera
+                  data-active-class="{{ btn('quiet', 'sm') }}" data-idle-class="{{ btn('danger', 'sm') }}"
+                  class="{{ btn('quiet', 'sm') }}">
+            <span data-room-camera-on>{{ icon('camera', 'size-4') }}</span>
+            <span data-room-camera-off hidden>{{ icon('camera-off', 'size-4') }}</span>
+            <span data-room-camera-label>Camera on</span>
+          </button>
+          <span class="ml-auto flex items-center gap-2 text-[0.74rem] text-tertiary">
+            <span data-room-peer-dot class="size-2 rounded-full bg-[#c9962f]"></span>
+            <span data-room-peer-label>Waiting</span>
+          </span>
+        </div>
+
+        <div data-room-invite hidden>
+          <div class="{{ card_cls(extra='flex flex-col gap-2') }}">
+            <p class="text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-tertiary">Invite your opponent</p>
+            <p class="text-[0.85rem] leading-relaxed text-secondary">
+              Share this link or the room code
+              <span class="font-mono tracking-[0.18em] text-primary">{{ room_id }}</span>. The
+              bench opens the session the moment both counsel are seated.
+            </p>
+            <p class="truncate rounded-lg bg-[var(--surface-sunken)] px-3 py-2 font-mono text-[0.76rem] text-tertiary" data-room-invite-url></p>
+          </div>
+        </div>
+
+        <div data-room-ruling-card hidden>
+          <div class="{{ card_cls(extra='flex flex-col gap-2 border-[color-mix(in_oklab,var(--accent)_34%,transparent)]') }}">
+            <span class="flex items-center gap-2 text-[0.72rem] font-semibold uppercase tracking-[0.14em] text-[color-mix(in_oklab,var(--accent)_78%,var(--text-primary))]">
+              {{ icon('gavel', 'size-4') }} The ruling
+            </span>
+            <p class="text-pretty text-[0.95rem] leading-relaxed text-primary" data-room-ruling-text></p>
+          </div>
+        </div>
+      </div>
+
+      {# Right: transcript + composer #}
+      <div class="reveal min-w-0" data-reveal data-variant="up" style="transition-delay: 160ms">
+        <div class="{{ card_cls(inset=False, extra='flex max-h-[60vh] min-h-[20rem] flex-col overflow-hidden sm:max-h-[70vh] sm:min-h-[26rem]') }}">
+          <div class="flex items-center gap-2 border-b border-hairline px-4 py-3">
+            {{ icon('transcript', 'size-4 text-tertiary') }}
+            <span class="text-[0.82rem] font-medium text-primary">Courtroom record</span>
+            <span class="ml-auto text-[0.72rem] text-tertiary"><span data-room-count>0</span> entries</span>
+          </div>
+
+          <div data-room-scroll class="flex-1 overflow-y-auto px-4 py-4">
+            <p data-room-messages-loading class="text-[0.82rem] text-tertiary">Loading the record…</p>
+            <p data-room-messages-empty hidden class="text-[0.82rem] text-tertiary">The record is empty. It begins when both counsel are seated.</p>
+            <ul class="flex flex-col gap-3.5" data-room-messages hidden></ul>
+          </div>
+
+          <div data-room-ended hidden class="flex flex-wrap items-center gap-2 border-t border-hairline px-4 py-3">
+            <span class="text-[0.8rem] text-secondary">This moot has concluded.</span>
+            <button type="button" data-room-leave class="{{ btn('secondary', 'sm', 'ml-auto') }}">Leave courtroom</button>
+          </div>
+
+          <div data-room-composer class="flex flex-col gap-2 border-t border-hairline px-3 py-3">
+            <div role="radiogroup" aria-label="Message channel" class="inline-flex flex-wrap gap-0.5 rounded-full border border-hairline bg-[var(--surface-glass-subtle)] p-0.5 backdrop-blur-xl" data-room-channel>
+              <button type="button" role="radio" aria-checked="true" data-channel-value="submission"
+                      data-active-class="{{ seg_active }}" data-idle-class="{{ seg_idle }}" class="{{ seg_active }}">Submission</button>
+              <button type="button" role="radio" aria-checked="false" data-channel-value="note"
+                      data-active-class="{{ seg_active }}" data-idle-class="{{ seg_idle }}" class="{{ seg_idle }}">Quick note</button>
+            </div>
+            <div class="flex items-end gap-2">
+              <textarea data-room-draft rows="2" maxlength="2000" aria-label="Your submission" placeholder="Type a submission to the court…" class="min-h-[3rem] flex-1 resize-y rounded-xl border border-hairline bg-[var(--surface-solid)] px-3.5 py-2.5 text-[0.88rem] leading-relaxed text-primary placeholder:text-tertiary focus:border-[color-mix(in_oklab,var(--accent)_50%,var(--hairline))] focus:outline-none"></textarea>
+              <button type="button" data-room-send class="{{ btn('primary', 'md') }}" disabled>File</button>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" data-room-bench class="{{ btn('secondary', 'sm') }}">
+                {{ icon('sparkle', 'size-4') }}
+                Ask the bench
+              </button>
+              <button type="button" data-room-deliver class="{{ btn('secondary', 'sm') }}" data-idle="Deliver ruling &amp; end" data-busy="Bench is ruling…">
+                {{ icon('gavel', 'size-4') }}
+                <span data-room-ruling-label>Deliver ruling &amp; end</span>
+              </button>
+              <button type="button" data-room-leave class="{{ btn('ghost', 'sm', 'ml-auto') }}">Leave</button>
+            </div>
+            <p class="text-[0.72rem] text-tertiary">
+              Submissions reach the bench and your opponent; notes stay between counsel. Press
+              ⌘/Ctrl + Enter to send.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div data-room-footer-note class="reveal mt-5 text-[0.74rem] text-tertiary" data-reveal data-variant="up">
+      You are arguing for the
+      <span class="font-medium text-secondary" data-room-footer-side>your side</span>.
+      The bench is AI and its ruling is a practice decision on the arguments made here.
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script type="application/json" id="room-config">{{ {'roomId': room_id}|tojson }}</script>
+<script src="/static/live.js" defer></script>
+{% endblock %}

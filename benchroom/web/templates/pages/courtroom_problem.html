@@ -1,0 +1,56 @@
+{% extends "courtroom_base.html" %}
+{% from "partials/ui.html" import btn %}
+
+{# Problem states for the courtroom, ported from the `Problem` component in
+   `src/app/courtroom/page.tsx`. `routes.py` passes a single `problem` key:
+   missing_session | missing_case | no_case | bad_role. #}
+
+{% block title %}Courtroom · Benchroom{% endblock %}
+{% block description %}Argue before an AI bench with live voice, transcription and a running transcript.{% endblock %}
+
+{% set PROBLEMS = {
+  'missing_session': {
+    'title': 'That session could not be found',
+    'body': 'It may have been deleted, or it may belong to another account. Start a fresh session and your new practice will appear in your history.',
+    'href': '/practice',
+    'action': 'Start a new session'
+  },
+  'missing_case': {
+    'title': 'That case is not in the library',
+    'body': 'The case this session was built from is no longer in the Benchroom library.',
+    'href': '/practice',
+    'action': 'Start a new session'
+  },
+  'no_case': {
+    'title': 'No case selected',
+    'body': 'Choose a case from the library, set up your session, and the courtroom will open here.',
+    'href': '/practice',
+    'action': 'Choose a case'
+  },
+  'bad_role': {
+    'title': 'That role does not arise on these facts',
+    'body': 'The role you asked for is not one the parties in this dispute can take. Set the session up again and pick a role offered for this case.',
+    'href': '/practice',
+    'action': 'Reconfigure the session'
+  }
+} %}
+{% set problem_data = PROBLEMS.get(problem, PROBLEMS['no_case']) %}
+
+{% block content %}
+
+<div class="mx-auto flex min-h-dvh w-full max-w-lg flex-col items-center justify-center gap-5 px-6 text-center">
+  <h1 class="text-balance text-[1.4rem] font-semibold tracking-[-0.03em] text-primary">
+    {{ problem_data.title }}
+  </h1>
+  <p class="text-pretty text-[0.9rem] leading-relaxed text-secondary">{{ problem_data.body }}</p>
+  <div class="flex flex-wrap items-center justify-center gap-3">
+    <a href="{{ problem_data.href }}" class="{{ btn('primary', 'md') }}">
+      {{ problem_data.action }}
+    </a>
+    <a href="/cases" class="text-[0.85rem] text-secondary underline decoration-[var(--hairline-strong)] underline-offset-4 transition-colors hover:text-primary">
+      Browse the case library
+    </a>
+  </div>
+</div>
+
+{% endblock %}

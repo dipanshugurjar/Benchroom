@@ -1,0 +1,293 @@
+{% extends "site.html" %}
+{% from "partials/ui.html" import btn, badge_cls, card_cls, eyebrow_cls %}
+
+{% block title %}Benchroom — Your courtroom. Your arguments.{% endblock %}
+{% block description %}Practice Indian law against an intelligent AI courtroom opponent. Argue landmark judgments, sharpen your advocacy, and receive a criterion-by-criterion scorecard.{% endblock %}
+
+{% block content %}
+
+{# Hero ---------------------------------------------------------- #}
+<section class="relative overflow-hidden">
+  <div aria-hidden="true" class="pointer-events-none absolute inset-0">
+    <div class="hero-glow animate-drift -left-28 -top-32 size-[28rem]"></div>
+    <div class="hero-glow animate-float-slow -right-24 top-8 size-[22rem]" style="opacity:0.45"></div>
+  </div>
+  <div class="relative mx-auto w-full max-w-6xl px-4 pb-16 pt-14 sm:px-6 sm:pb-24 sm:pt-20">
+    <div class="grid grid-cols-1 items-center gap-12 lg:grid-cols-[1.02fr_1fr] lg:gap-16">
+      <div class="animate-rise flex flex-col items-start gap-6">
+        <span class="{{ badge_cls('accent') }}">
+          <span class="size-1.5 rounded-full bg-[var(--accent)]"></span>
+          Built for Indian law
+        </span>
+
+        <h1 class="text-balance text-[2.5rem] font-semibold leading-[1.06] tracking-[-0.035em] text-primary sm:text-[3.3rem] lg:text-[3.7rem]">
+          Your courtroom.<br />
+          <span class="ink-gradient">Your arguments.</span>
+        </h1>
+
+        <p class="max-w-xl text-pretty text-[1.02rem] leading-relaxed text-secondary">
+          Practice Indian law with an intelligent AI courtroom opponent. Argue real cases,
+          sharpen your advocacy, and track your performance.
+        </p>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <a href="/practice" class="{{ btn('primary', 'lg') }}">
+            Start Mooting
+            {{ icon('arrow-right', 'size-[18px]') }}
+          </a>
+          <a href="/live" class="{{ btn('secondary', 'lg') }}">
+            {{ icon('scales', 'size-[18px]') }}
+            Live 1v1
+          </a>
+          <a href="/cases" class="{{ btn('secondary', 'lg') }}">Explore Cases</a>
+        </div>
+
+        <dl class="mt-2 flex flex-wrap gap-x-8 gap-y-3">
+          {% for fact in facts %}
+          <div class="flex items-baseline gap-2">
+            <dt class="sr-only">{{ fact.label }}</dt>
+            <dd class="flex items-baseline gap-2">
+              <span class="text-[1.35rem] font-semibold tracking-[-0.03em] text-primary">{{ fact.value }}</span>
+              <span class="text-[0.82rem] text-tertiary">{{ fact.label }}</span>
+            </dd>
+          </div>
+          {% endfor %}
+        </dl>
+      </div>
+
+      <div class="animate-rise lg:pl-2">
+        <div class="will-change-transform" data-parallax data-speed="34">
+          {# HeroPreview — the opening turn the deterministic engine produces. #}
+          {% set heights = [55, 80, 40, 90, 60, 75, 35, 85, 50, 70, 45, 88, 58, 78, 42, 92, 62, 74, 38, 86, 52, 72, 48, 84, 56, 76, 44, 90, 64, 68, 36, 82, 54, 70] %}
+          <div class="relative" data-hero-preview>
+            <div class="glass-strong sheen ring-soft relative animate-float-slow overflow-hidden rounded-3xl p-4 sm:p-5" role="figure" aria-label="Preview of the Benchroom courtroom interface">
+              {# Session bar #}
+              <div class="flex items-center gap-3">
+                <span class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[var(--surface-sunken)] text-secondary">
+                  {{ icon('gavel', 'size-[18px]') }}
+                </span>
+                <div class="min-w-0">
+                  <p class="truncate text-[0.82rem] font-medium text-primary">Court is in session</p>
+                  <p class="truncate text-[0.72rem] text-tertiary" data-hero-case-line>
+                    {%- if preview %}{{ preview[0].shortTitle }} · {{ preview[0].citation }}{% endif -%}
+                  </p>
+                </div>
+                <span class="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-full border border-hairline bg-[var(--surface-glass-subtle)] px-2.5 py-1 text-[0.68rem] font-medium text-secondary">
+                  <span class="animate-pulse-slow size-1.5 rounded-full bg-[var(--accent)]"></span>
+                  AI judge
+                </span>
+              </div>
+
+              {# AI role selector #}
+              <div class="mt-4 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Courtroom role shown in the preview">
+                {% for role in preview_roles %}
+                <button type="button" role="radio" data-hero-role="{{ role }}" aria-checked="{{ 'true' if loop.first else 'false' }}"
+                        data-active-class="rounded-full border px-2.5 py-1 text-[0.7rem] font-medium transition-colors duration-200 border-[color-mix(in_oklab,var(--accent)_40%,transparent)] bg-[var(--accent-soft)] text-primary"
+                        data-idle-class="rounded-full border px-2.5 py-1 text-[0.7rem] font-medium transition-colors duration-200 border-hairline text-tertiary hover:text-secondary"
+                        class="rounded-full border px-2.5 py-1 text-[0.7rem] font-medium transition-colors duration-200 {% if loop.first %}border-[color-mix(in_oklab,var(--accent)_40%,transparent)] bg-[var(--accent-soft)] text-primary{% else %}border-hairline text-tertiary hover:text-secondary{% endif %}">
+                  {{ AI_ROLE_LABELS[role] }}
+                </button>
+                {% endfor %}
+              </div>
+
+              {# Turn #}
+              <div class="mt-4 rounded-2xl border border-hairline bg-[var(--surface-glass-subtle)] p-3.5">
+                <p class="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-tertiary" data-hero-turn-label>
+                  {%- if preview_roles %}{{ AI_ROLE_LABELS[preview_roles[0]] }}{% endif -%}
+                </p>
+                {% for item in preview %}
+                  {% set ci = loop.index0 %}
+                  {% for role in preview_roles %}
+                  <p data-hero-turn="{{ ci }}-{{ role }}" class="mt-2 animate-fade text-[0.875rem] leading-relaxed text-primary{% if not (ci == 0 and loop.first) %} hidden{% endif %}">{{ item.turns[role] }}</p>
+                  {% endfor %}
+                {% endfor %}
+              </div>
+
+              {# Voice strip #}
+              <div class="mt-4 flex items-center gap-3 rounded-2xl border border-hairline bg-[var(--surface-glass-subtle)] px-3.5 py-3">
+                <button type="button" data-hero-mic aria-pressed="true" aria-label="Mute the microphone indicator"
+                        class="grid size-9 shrink-0 place-items-center rounded-full border transition-colors duration-200 border-[color-mix(in_oklab,var(--accent)_42%,transparent)] bg-[var(--accent-soft)] text-primary">
+                  <span data-hero-mic-on>{{ icon('mic', 'size-[17px]') }}</span>
+                  <span data-hero-mic-off class="hidden">{{ icon('mic-off', 'size-[17px]') }}</span>
+                </button>
+
+                <div class="flex h-8 min-w-0 flex-1 items-center gap-[2px] sm:gap-[3px]" aria-hidden="true" data-hero-waves>
+                  {% for i in range(34) %}
+                  <span class="min-w-[2px] flex-1 rounded-full bg-[var(--text-tertiary)] transition-all duration-500{% if i >= 18 %} max-sm:hidden{% endif %}"
+                        style="height: {{ heights[i] }}%; opacity: 0.6; animation: waveBar {{ 900 + (i % 7) * 130 }}ms var(--ease-in-out-soft) infinite; animation-delay: {{ (i % 9) * 70 }}ms"></span>
+                  {% endfor %}
+                </div>
+
+                <span class="shrink-0 text-[0.7rem] font-medium tabular-nums text-tertiary" data-hero-mic-status>Listening</span>
+              </div>
+
+              {# Case switcher #}
+              <div class="mt-4 flex items-center gap-2">
+                {% for item in preview %}
+                <button type="button" data-hero-case="{{ loop.index0 }}" data-hero-case-title="{{ item.shortTitle }}" data-hero-case-citation="{{ item.citation }}" aria-label="Preview {{ item.shortTitle }}" aria-current="{{ 'true' if loop.first else 'false' }}"
+                        data-active-class="h-1 flex-1 rounded-full transition-colors duration-300 bg-[var(--accent)]"
+                        data-idle-class="h-1 flex-1 rounded-full transition-colors duration-300 bg-[var(--hairline-strong)]"
+                        class="h-1 flex-1 rounded-full transition-colors duration-300 {% if loop.first %}bg-[var(--accent)]{% else %}bg-[var(--hairline-strong)]{% endif %}"></button>
+                {% endfor %}
+              </div>
+            </div>
+
+            <p class="mt-3 px-1 text-[0.72rem] leading-relaxed text-tertiary">
+              Interface preview. The turn shown is the opening turn Benchroom's deterministic engine
+              produces for this case and role — not a recording of a live session.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+{# Feature cards ------------------------------------------------- #}
+<section aria-labelledby="features-heading" class="mx-auto w-full max-w-6xl px-4 sm:px-6">
+  <h2 id="features-heading" class="sr-only">What Benchroom gives you</h2>
+  <div class="grid gap-4 sm:grid-cols-3">
+    {% set features = [
+      {'icon': 'scales', 'title': 'Real Indian Cases', 'body': "A library of landmark Supreme Court of India judgments, transcribed from sources that were actually retrieved and checked. Nothing is invented."},
+      {'icon': 'gavel', 'title': 'Live AI Arguments', 'body': "Argue in text or by voice against an AI opponent, judge or full bench that questions your reasoning, tests your authorities and adapts to your level."},
+      {'icon': 'chart', 'title': 'Advocacy Scorecards', 'body': "Every session ends with a score out of 100 across eight criteria, each supported by quotations from your own transcript."}
+    ] %}
+    {% for feature in features %}
+    <div class="reveal h-full" data-reveal data-variant="up" data-repeat="true" style="transition-delay: {{ loop.index0 * 110 }}ms">
+      <div class="{{ card_cls(interactive=True, extra='flex h-full flex-col gap-4') }}">
+        <span class="linger-pop icon-tile grid size-10 place-items-center rounded-xl">
+          {{ icon(feature.icon, 'size-[19px]') }}
+        </span>
+        <div class="flex flex-col gap-2">
+          <h3 class="text-[1.02rem] font-semibold tracking-[-0.02em] text-primary">{{ feature.title }}</h3>
+          <p class="text-pretty text-[0.875rem] leading-relaxed text-secondary">{{ feature.body }}</p>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+{# How it works -------------------------------------------------- #}
+<section class="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
+  <div class="reveal" data-reveal data-variant="up" data-repeat="true">
+    <div class="flex flex-col gap-3">
+      <div class="flex flex-col gap-3">
+        <p class="{{ eyebrow_cls() }}">How it works</p>
+        <h2 class="max-w-2xl text-balance text-[1.6rem] font-semibold leading-[1.15] text-primary sm:text-[2rem]">
+          Four steps from case file to scorecard.
+        </h2>
+        <p class="max-w-2xl text-pretty text-[0.95rem] leading-relaxed text-secondary">
+          Benchroom is built around a single loop: read the law, argue it out, and find out exactly
+          where your reasoning holds.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  {% set steps = [
+    {'title': 'Choose a case', 'body': 'Browse landmark judgments by area of law, difficulty and year. Open the case file and read the material facts, issues and provisions.'},
+    {'title': 'Select your side', 'body': 'Take the petitioner, respondent, prosecution or defence. Only the roles that make sense for that dispute are offered.'},
+    {'title': 'Argue with AI', 'body': 'Enter the courtroom. Speak or type. The AI challenges weak reasoning, asks for authority and remembers what you said earlier.'},
+    {'title': 'Receive your score', 'body': 'Get a scorecard out of 100 with your strongest argument, your weakest, missed issues and concrete ways to improve.'}
+  ] %}
+  <ol class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    {% for step in steps %}
+    <li class="h-full">
+      <div class="reveal h-full" data-reveal data-variant="up" data-repeat="true" style="transition-delay: {{ loop.index0 * 90 }}ms">
+        <div class="{{ card_cls(inset=False, interactive=True, extra='flex h-full flex-col gap-3 p-5') }}">
+          <span class="text-[0.72rem] font-semibold tabular-nums tracking-[0.16em] text-tertiary">{{ '%02d'|format(loop.index) }}</span>
+          <h3 class="text-[0.98rem] font-semibold tracking-[-0.02em] text-primary">{{ step.title }}</h3>
+          <p class="text-pretty text-[0.85rem] leading-relaxed text-secondary">{{ step.body }}</p>
+        </div>
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+</section>
+
+{# Accuracy and privacy ----------------------------------------- #}
+<section class="mx-auto w-full max-w-6xl px-4 pb-16 sm:px-6 sm:pb-24">
+  <div class="reveal" data-reveal data-variant="up" data-repeat="true">
+    <div class="{{ card_cls(strong=True, extra='spotlight grid gap-8 sm:grid-cols-2') }}">
+      <div class="flex flex-col gap-3">
+        <span class="inline-flex items-center gap-2 text-tertiary">
+          {{ icon('shield', 'size-4') }}
+          <span class="text-[0.72rem] font-semibold uppercase tracking-[0.16em]">Verified material</span>
+        </span>
+        <h3 class="text-[1.05rem] font-semibold tracking-[-0.02em] text-primary">No invented citations</h3>
+        <ul class="flex flex-col gap-2 text-[0.85rem] leading-relaxed text-secondary">
+          <li class="flex gap-2">
+            {{ icon('check', 'mt-0.5 size-4 shrink-0 text-[var(--accent)]') }}
+            Every case lists the sources it was built from, and unverified content is labelled
+            and excluded from scored sessions.
+          </li>
+          <li class="flex gap-2">
+            {{ icon('check', 'mt-0.5 size-4 shrink-0 text-[var(--accent)]') }}
+            The AI grounds its claims in retrieved case material and tells you when it cannot
+            verify an authority.
+          </li>
+        </ul>
+      </div>
+
+      <div class="flex flex-col gap-3">
+        <span class="inline-flex items-center gap-2 text-tertiary">
+          {{ icon('gavel', 'size-4') }}
+          <span class="text-[0.72rem] font-semibold uppercase tracking-[0.16em]">Your practice, your data</span>
+        </span>
+        <h3 class="text-[1.05rem] font-semibold tracking-[-0.02em] text-primary">Nothing is recorded by default</h3>
+        <ul class="flex flex-col gap-2 text-[0.85rem] leading-relaxed text-secondary">
+          <li class="flex gap-2">
+            {{ icon('check', 'mt-0.5 size-4 shrink-0 text-[var(--accent)]') }}
+            Microphone and camera streams are processed in your browser. Audio and video are
+            never stored unless you explicitly consent.
+          </li>
+          <li class="flex gap-2">
+            {{ icon('check', 'mt-0.5 size-4 shrink-0 text-[var(--accent)]') }}
+            You can delete your session history or your entire account at any time from your
+            account settings.
+          </li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <p class="mt-4 text-center text-[0.78rem] leading-relaxed text-tertiary">
+    Scores are practice feedback produced by an AI evaluation of your transcript. They are not
+    official competition results and carry no legal weight.
+  </p>
+</section>
+
+{# Closing call to action --------------------------------------- #}
+<section class="mx-auto w-full max-w-6xl px-4 pb-20 sm:px-6 sm:pb-28">
+  <div class="reveal" data-reveal data-variant="scale" data-repeat="true">
+    <div class="{{ card_cls(strong=True, extra='spotlight flex flex-col items-center gap-5 px-6 py-12 text-center sm:px-10') }}">
+      <p class="{{ eyebrow_cls() }}">Practice the art of argument</p>
+      <h2 class="max-w-xl text-balance text-[1.6rem] font-semibold leading-[1.15] tracking-[-0.03em] text-primary sm:text-[2rem]">
+        Take your seat at the bench.
+      </h2>
+      <p class="max-w-md text-pretty text-[0.92rem] leading-relaxed text-secondary">
+        Pick a case, choose your side, and start arguing. No account needed to try your first
+        session.
+      </p>
+      <div class="flex flex-wrap items-center justify-center gap-3">
+        <a href="/practice" class="{{ btn('primary', 'lg') }}">
+          Start Mooting
+          {{ icon('arrow-right', 'size-[18px]') }}
+        </a>
+        <a href="/cases" class="{{ btn('secondary', 'lg') }}">Browse the library</a>
+      </div>
+      <p class="text-[0.78rem] text-tertiary">
+        Already practising?
+        <a href="/signin" class="font-medium text-secondary underline decoration-[var(--hairline-strong)] underline-offset-4 transition-colors hover:text-primary">Sign in</a>
+        to keep your history.
+      </p>
+    </div>
+  </div>
+</section>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/cases.js" defer></script>
+{% endblock %}

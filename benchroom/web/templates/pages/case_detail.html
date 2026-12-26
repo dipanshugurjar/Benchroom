@@ -1,0 +1,389 @@
+{% extends "site.html" %}
+{% from "partials/ui.html" import btn, badge_cls, card_cls, eyebrow_cls, notice_cls %}
+
+{% block title %}{{ case.shortTitle }} · Benchroom{% endblock %}
+{% block description %}{{ case.summary }}{% endblock %}
+
+{% block content %}
+
+{% if user %}
+  {% set default_hidden = user.preferences.hideJudgmentWhilePractising %}
+{% else %}
+  {% set default_hidden = case.hideJudgmentByDefault %}
+{% endif %}
+{% set practice_href = '/practice?case=' ~ case.slug %}
+
+<article class="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
+  <nav aria-label="Breadcrumb" class="text-[0.8rem]">
+    <a href="/cases" class="text-tertiary transition-colors hover:text-secondary">Case Library</a>
+    <span class="mx-2 text-tertiary">/</span>
+    <span class="text-secondary">{{ case.shortTitle }}</span>
+  </nav>
+
+  <header class="reveal mt-6 flex flex-col gap-4" data-reveal data-variant="up">
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="{{ badge_cls('accent') }}">
+        {{ icon('scales', 'size-3.5') }}
+        {{ case.primaryCategory }}
+      </span>
+      <span class="{{ badge_cls(case.difficulty|tone) }}">{{ case.difficulty }}</span>
+      {% if case.verification.status == 'verified' %}
+      <span class="inline-flex items-center gap-1.5 text-[0.75rem] text-tertiary">
+        {{ icon('check', 'size-3.5 text-[var(--accent)]') }}
+        Sources checked {{ case.verification.checkedOn|date }}
+      </span>
+      {% else %}
+      <span class="{{ badge_cls('caution') }}">Unverified — excluded from scored sessions</span>
+      {% endif %}
+    </div>
+
+    <h1 class="text-balance text-[1.75rem] font-semibold leading-[1.15] tracking-[-0.035em] text-primary sm:text-[2.25rem]">
+      {{ case.title }}
+    </h1>
+
+    <p class="text-[0.85rem] text-tertiary">{{ case.citation }} · {{ case.court }}</p>
+
+    <p class="max-w-3xl text-pretty text-[1rem] leading-relaxed text-secondary">{{ case.summary }}</p>
+  </header>
+
+  <div class="reveal mt-7" data-reveal data-variant="up" style="transition-delay: 80ms">
+    {# CaseActions — the primary entry point and the bookmark control. #}
+    <div class="flex flex-wrap items-center gap-3">
+      <a href="{{ practice_href }}" class="{{ btn('primary', 'lg') }}">
+        {{ icon('gavel', 'size-[18px]') }}
+        Practise this case
+      </a>
+      <button type="button" data-bookmark-toggle data-bookmark-style="action" data-slug="{{ case.slug }}"
+              aria-pressed="{{ 'true' if bookmarked else 'false' }}"
+              class="{{ btn('secondary', 'lg') }}">
+        <span data-bookmark-glyph{% if bookmarked %} class="text-[var(--accent)]"{% endif %}>
+          <span data-bookmark-off{% if bookmarked %} class="hidden"{% endif %}>{{ icon('bookmark', 'size-[18px]') }}</span>
+          <span data-bookmark-on{% if not bookmarked %} class="hidden"{% endif %}>{{ icon('bookmark-filled', 'size-[18px]') }}</span>
+        </span>
+        <span data-bookmark-label>{{ 'Bookmarked' if bookmarked else 'Bookmark' }}</span>
+        <span class="sr-only"> {{ case.shortTitle }}</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-12">
+    <div class="flex min-w-0 flex-col gap-10">
+
+      {# Background ------------------------------------------------- #}
+      <section class="reveal flex flex-col gap-3" data-reveal data-variant="up" aria-labelledby="background">
+        <div class="flex flex-col gap-1">
+          <h2 id="background" class="text-[1.15rem] font-semibold tracking-[-0.025em] text-primary">Case background</h2>
+        </div>
+        <div class="flex flex-col gap-4">
+          {% if case.proceduralPosture %}
+          <p class="text-[0.9rem] leading-relaxed text-secondary">{{ case.proceduralPosture }}</p>
+          {% endif %}
+          <dl class="grid gap-4 sm:grid-cols-2">
+            <div class="flex flex-col gap-0.5">
+              <dt class="text-[0.72rem] font-medium uppercase tracking-[0.13em] text-tertiary">Court</dt>
+              <dd class="text-[0.9rem] leading-relaxed text-primary">{{ case.court }}</dd>
+            </div>
+            <div class="flex flex-col gap-0.5">
+              <dt class="text-[0.72rem] font-medium uppercase tracking-[0.13em] text-tertiary">Judgment dated</dt>
+              <dd class="text-[0.9rem] leading-relaxed text-primary">
+                {% if case.judgmentDate %}{{ case.judgmentDate|date }}{% else %}{{ case.year }}{% endif %}
+              </dd>
+            </div>
+            {% if case.bench %}
+            <div class="flex flex-col gap-0.5">
+              <dt class="text-[0.72rem] font-medium uppercase tracking-[0.13em] text-tertiary">Bench</dt>
+              <dd class="text-[0.9rem] leading-relaxed text-primary">
+                {{ case.bench.strength|pluralise('judge') }}{% if case.bench.presiding %} · presided by {{ case.bench.presiding }}{% endif %}
+              </dd>
+            </div>
+            {% endif %}
+            <div class="flex flex-col gap-0.5">
+              <dt class="text-[0.72rem] font-medium uppercase tracking-[0.13em] text-tertiary">Areas of law</dt>
+              <dd class="text-[0.9rem] leading-relaxed text-primary">{{ case.categories|join(', ') }}</dd>
+            </div>
+          </dl>
+          {% if case.bench and case.bench.judges %}
+          <div class="rounded-xl bg-[var(--surface-sunken)] px-4 py-3.5">
+            <p class="text-[0.72rem] font-medium uppercase tracking-[0.13em] text-tertiary">Bench</p>
+            <p class="mt-1.5 text-[0.85rem] leading-relaxed text-secondary">{{ case.bench.judges|join(' · ') }}</p>
+          </div>
+          {% endif %}
+        </div>
+      </section>
+
+      {# Material facts --------------------------------------------- #}
+      <section class="reveal flex flex-col gap-3" data-reveal data-variant="up" aria-labelledby="facts">
+        <div class="flex flex-col gap-1">
+          <h2 id="facts" class="text-[1.15rem] font-semibold tracking-[-0.025em] text-primary">Material facts</h2>
+        </div>
+        <ul class="flex flex-col gap-2.5">
+          {% for fact in case.materialFacts %}
+          <li class="flex gap-3 text-[0.9rem] leading-relaxed text-secondary">
+            <span class="mt-[0.55rem] size-1.5 shrink-0 rounded-full bg-[var(--hairline-strong)]"></span>
+            {{ fact }}
+          </li>
+          {% endfor %}
+        </ul>
+      </section>
+
+      {# Parties ---------------------------------------------------- #}
+      <section class="reveal flex flex-col gap-3" data-reveal data-variant="up" aria-labelledby="parties">
+        <div class="flex flex-col gap-1">
+          <h2 id="parties" class="text-[1.15rem] font-semibold tracking-[-0.025em] text-primary">Parties involved</h2>
+        </div>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div class="{{ card_cls(extra='flex flex-col gap-1.5') }}">
+            <span class="text-[0.72rem] font-medium uppercase tracking-[0.13em] text-tertiary">Petitioner / Appellant</span>
+            <span class="text-[0.9rem] leading-relaxed text-primary">{{ case.parties.petitioner }}</span>
+          </div>
+          <div class="{{ card_cls(extra='flex flex-col gap-1.5') }}">
+            <span class="text-[0.72rem] font-medium uppercase tracking-[0.13em] text-tertiary">Respondent</span>
+            <span class="text-[0.9rem] leading-relaxed text-primary">{{ case.parties.respondent }}</span>
+          </div>
+        </div>
+      </section>
+
+      {# Issues ----------------------------------------------------- #}
+      <section class="reveal flex flex-col gap-3" data-reveal data-variant="up" aria-labelledby="issues">
+        <div class="flex flex-col gap-1">
+          <h2 id="issues" class="text-[1.15rem] font-semibold tracking-[-0.025em] text-primary">Issues before the court</h2>
+          <p class="text-[0.8rem] text-tertiary">These are the questions the court was asked to decide. A session is scored against them.</p>
+        </div>
+        <ol class="flex flex-col gap-3">
+          {% for issue in case.issues %}
+          <li>
+            <div class="{{ card_cls(extra='flex flex-col gap-3') }}">
+              <div class="flex gap-3">
+                <span class="text-[0.8rem] font-semibold tabular-nums text-tertiary">{{ '%02d'|format(loop.index) }}</span>
+                <p class="text-[0.92rem] leading-relaxed text-primary">{{ issue.text }}</p>
+              </div>
+              {% if issue.provisions %}
+              <div class="flex flex-wrap gap-1.5 pl-7">
+                {% for provision in issue.provisions %}
+                <span class="{{ badge_cls() }}">{{ provision }}</span>
+                {% endfor %}
+              </div>
+              {% endif %}
+            </div>
+          </li>
+          {% endfor %}
+        </ol>
+      </section>
+
+      {# Provisions ------------------------------------------------- #}
+      <section class="reveal flex flex-col gap-3" data-reveal data-variant="up" aria-labelledby="provisions">
+        <div class="flex flex-col gap-1">
+          <h2 id="provisions" class="text-[1.15rem] font-semibold tracking-[-0.025em] text-primary">Constitutional provisions and statutes</h2>
+          <p class="text-[0.8rem] text-tertiary">The provisions the court worked with in this dispute.</p>
+        </div>
+        <ul class="flex flex-col divide-y divide-[var(--hairline)]">
+          {% for provision in case.provisions %}
+          <li class="flex flex-col gap-1 py-3 first:pt-0">
+            <span class="text-[0.9rem] font-medium text-primary">{{ provision.label }}</span>
+            <span class="text-[0.83rem] leading-relaxed text-secondary">{{ provision.note }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+      </section>
+
+      {# Arguments -------------------------------------------------- #}
+      <section class="reveal flex flex-col gap-3" data-reveal data-variant="up" aria-labelledby="arguments">
+        <div class="flex flex-col gap-1">
+          <h2 id="arguments" class="text-[1.15rem] font-semibold tracking-[-0.025em] text-primary">Arguments from both sides</h2>
+          <p class="text-[0.8rem] text-tertiary">Practice framing, not the reported submissions of counsel.</p>
+        </div>
+        <div class="{{ notice_cls('neutral', 'mb-4') }}" role="note">
+          <span class="mt-0.5 shrink-0">{{ icon('doc', 'size-4') }}</span>
+          <div class="flex flex-col gap-1">
+            <span class="text-pretty opacity-90">{{ DERIVED_CONTENT_NOTICE }}</span>
+          </div>
+        </div>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div class="{{ card_cls(extra='flex flex-col gap-3') }}">
+            <span class="text-[0.72rem] font-semibold uppercase tracking-[0.13em] text-tertiary">For the petitioner</span>
+            <ul class="flex flex-col gap-2.5">
+              {% for point in case.argumentFraming.petitioner %}
+              <li class="flex gap-2.5 text-[0.86rem] leading-relaxed text-secondary">
+                {{ icon('arrow-right', 'mt-0.5 size-4 shrink-0 text-[var(--hairline-strong)]') }}
+                {{ point }}
+              </li>
+              {% endfor %}
+            </ul>
+          </div>
+          <div class="{{ card_cls(extra='flex flex-col gap-3') }}">
+            <span class="text-[0.72rem] font-semibold uppercase tracking-[0.13em] text-tertiary">For the respondent</span>
+            <ul class="flex flex-col gap-2.5">
+              {% for point in case.argumentFraming.respondent %}
+              <li class="flex gap-2.5 text-[0.86rem] leading-relaxed text-secondary">
+                {{ icon('arrow-right', 'mt-0.5 size-4 shrink-0 text-[var(--hairline-strong)]') }}
+                {{ point }}
+              </li>
+              {% endfor %}
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      {# Judgment --------------------------------------------------- #}
+      <section class="reveal" data-reveal data-variant="up" aria-label="Judgment and reasoning">
+        <div class="{{ card_cls(extra='flex flex-col gap-5') }}" data-judgment-panel>
+          <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div class="flex flex-col gap-1">
+              <h2 class="text-[1.1rem] font-semibold tracking-[-0.02em] text-primary">Judgment and reasoning</h2>
+              <p class="text-[0.8rem] text-tertiary">The decision, the reasoning behind it and why it matters.</p>
+            </div>
+            <div class="sm:w-64 sm:shrink-0">
+              <div class="flex items-start justify-between gap-4">
+                <div class="flex flex-col gap-1">
+                  <label for="hide-judgment" class="text-[0.875rem] font-medium text-primary">Hide while I practise</label>
+                  <p class="max-w-md text-[0.8rem] leading-relaxed text-tertiary">Attempt the case from the facts before reading the decision.</p>
+                </div>
+                <button id="hide-judgment" type="button" data-judgment-toggle role="switch"
+                        aria-checked="{{ 'true' if default_hidden else 'false' }}" aria-label="Hide while I practise"
+                        data-active-class="relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-300 ease-[var(--ease-out-soft)] disabled:opacity-50 border-transparent bg-[var(--accent)]"
+                        data-idle-class="relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-300 ease-[var(--ease-out-soft)] disabled:opacity-50 border-hairline bg-[var(--surface-sunken)]"
+                        class="relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-300 ease-[var(--ease-out-soft)] disabled:opacity-50 {% if default_hidden %}border-transparent bg-[var(--accent)]{% else %}border-hairline bg-[var(--surface-sunken)]{% endif %}">
+                  <span data-judgment-knob class="absolute size-4 rounded-full bg-white shadow-sm transition-transform duration-300 ease-[var(--ease-out-soft)] {% if default_hidden %}translate-x-[1.4rem]{% else %}translate-x-[0.2rem]{% endif %}"></span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div data-judgment-hidden{% if not default_hidden %} class="hidden"{% endif %}>
+            <div class="{{ notice_cls('neutral') }}" role="note">
+              <span class="mt-0.5 shrink-0">{{ icon('shield', 'size-4') }}</span>
+              <div class="flex flex-col gap-1">
+                <span class="font-semibold">Judgment hidden</span>
+                <span class="text-pretty opacity-90">The decision, reasoning and outcome are hidden so you can argue the case independently. Turn the control off whenever you want to read them.</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-5{% if default_hidden %} hidden{% endif %}" data-judgment-content>
+            <div class="flex flex-col gap-2">
+              <h3 class="text-[0.72rem] font-semibold uppercase tracking-[0.13em] text-tertiary">Held</h3>
+              <p class="text-pretty text-[0.95rem] leading-relaxed text-primary">{{ case.holding }}</p>
+            </div>
+
+            <div class="flex flex-col gap-2">
+              <h3 class="text-[0.72rem] font-semibold uppercase tracking-[0.13em] text-tertiary">Reasoning</h3>
+              <ul class="flex flex-col gap-2.5">
+                {% for point in case.reasoning %}
+                <li class="flex gap-3 text-[0.9rem] leading-relaxed text-secondary">
+                  <span class="mt-[0.55rem] size-1.5 shrink-0 rounded-full bg-[var(--hairline-strong)]"></span>
+                  {{ point }}
+                </li>
+                {% endfor %}
+              </ul>
+            </div>
+
+            <div class="grid gap-5 border-t border-hairline pt-5 sm:grid-cols-2">
+              <div class="flex flex-col gap-2">
+                <h3 class="text-[0.72rem] font-semibold uppercase tracking-[0.13em] text-tertiary">Outcome</h3>
+                <p class="text-[0.88rem] leading-relaxed text-secondary">{{ case.outcome }}</p>
+              </div>
+              <div class="flex flex-col gap-2">
+                <h3 class="text-[0.72rem] font-semibold uppercase tracking-[0.13em] text-tertiary">Significance</h3>
+                <p class="text-[0.88rem] leading-relaxed text-secondary">{{ case.significance }}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {# Sources ---------------------------------------------------- #}
+      <section class="reveal flex flex-col gap-3" data-reveal data-variant="up" aria-labelledby="sources">
+        <div class="flex flex-col gap-1">
+          <h2 id="sources" class="text-[1.15rem] font-semibold tracking-[-0.025em] text-primary">Sources</h2>
+          <p class="text-[0.8rem] text-tertiary">Every legal claim on this page traces to one of these.</p>
+        </div>
+        <ul class="flex flex-col gap-2">
+          {% for source in case.sources %}
+          <li>
+            <a href="{{ source.url }}" target="_blank" rel="noopener noreferrer"
+               class="glass-subtle flex items-center gap-3 rounded-xl px-4 py-3 transition-colors hover:bg-[var(--surface-sunken)]">
+              {{ icon('doc', 'size-4 shrink-0 text-tertiary') }}
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-[0.88rem] font-medium text-primary">{{ source.label }}</span>
+                <span class="block truncate text-[0.75rem] text-tertiary">{{ source.url }}</span>
+              </span>
+              <span class="{{ badge_cls() }}">{{ source.kind }}</span>
+            </a>
+          </li>
+          {% endfor %}
+        </ul>
+        {% if case.verification.notes %}
+        <div class="{{ notice_cls('neutral', 'mt-3') }}" role="note">
+          <div class="flex flex-col gap-1">
+            <span class="text-pretty opacity-90">{{ case.verification.notes }}</span>
+          </div>
+        </div>
+        {% endif %}
+        <p class="text-[0.78rem] leading-relaxed text-tertiary">{{ SOURCE_NOTICE }}</p>
+      </section>
+    </div>
+
+    {# Aside --------------------------------------------------------- #}
+    <aside class="reveal flex flex-col gap-5 self-start lg:sticky lg:top-24" data-reveal data-variant="up" style="transition-delay: 120ms">
+      <div class="{{ card_cls(extra='flex flex-col gap-4') }}">
+        <p class="{{ eyebrow_cls() }}">At a glance</p>
+        <dl class="flex flex-col gap-3.5">
+          <div class="flex flex-col gap-0.5">
+            <dt class="text-[0.72rem] font-medium uppercase tracking-[0.13em] text-tertiary">Judgment year</dt>
+            <dd class="text-[0.9rem] leading-relaxed text-primary">{{ case.year }}</dd>
+          </div>
+          <div class="flex flex-col gap-0.5">
+            <dt class="text-[0.72rem] font-medium uppercase tracking-[0.13em] text-tertiary">Court</dt>
+            <dd class="text-[0.9rem] leading-relaxed text-primary">{{ case.court }}</dd>
+          </div>
+          <div class="flex flex-col gap-0.5">
+            <dt class="text-[0.72rem] font-medium uppercase tracking-[0.13em] text-tertiary">Difficulty</dt>
+            <dd class="text-[0.9rem] leading-relaxed text-primary">{{ case.difficulty }}</dd>
+          </div>
+          <div class="flex flex-col gap-0.5">
+            <dt class="text-[0.72rem] font-medium uppercase tracking-[0.13em] text-tertiary">Estimated practice</dt>
+            <dd class="text-[0.9rem] leading-relaxed text-primary">
+              <span class="inline-flex items-center gap-1.5">
+                {{ icon('clock', 'size-3.5 text-tertiary') }}
+                {{ (case.estimatedMinutes * 60)|duration_words }}
+              </span>
+            </dd>
+          </div>
+          <div class="flex flex-col gap-0.5">
+            <dt class="text-[0.72rem] font-medium uppercase tracking-[0.13em] text-tertiary">Parties</dt>
+            <dd class="text-[0.9rem] leading-relaxed text-primary">
+              {{ case.parties.petitioner.split(' (')[0] }} v. {{ case.parties.respondent.split(' (')[0] }}
+            </dd>
+          </div>
+        </dl>
+      </div>
+
+      <div class="{{ card_cls(extra='flex flex-col gap-4') }}">
+        <p class="{{ eyebrow_cls() }}">Practice options</p>
+        <div class="flex flex-col gap-1.5">
+          <span class="text-[0.8rem] text-secondary">Roles available for this case</span>
+          <p class="text-[0.85rem] leading-relaxed text-primary">
+            {% for role in case.roles %}{{ ROLE_LABELS.get(role, role) }}{% if not loop.last %}, {% endif %}{% endfor %}
+          </p>
+        </div>
+        <p class="text-[0.8rem] leading-relaxed text-tertiary">
+          {% if default_hidden %}
+          The judgment is hidden by default during your session, so you argue from the facts and issues.
+          {% else %}
+          The judgment will be visible during your session. You can hide it in the setup step.
+          {% endif %}
+        </p>
+        <a href="{{ practice_href }}" class="{{ btn('primary', 'md', 'w-full') }}">
+          {{ icon('gavel', 'size-[18px]') }}
+          Enter courtroom setup
+        </a>
+      </div>
+    </aside>
+  </div>
+</article>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/cases.js" defer></script>
+{% endblock %}

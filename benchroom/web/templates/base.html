@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{% block title %}Benchroom — Practice the art of argument.{% endblock %}</title>
+  <meta name="description" content="{% block description %}Benchroom is a virtual moot court for Indian law students, lawyers and legal professionals. Argue landmark Indian judgments against an AI courtroom opponent and receive a detailed advocacy scorecard.{% endblock %}" />
+  <meta name="application-name" content="Benchroom" />
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f6f7" />
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#08080a" />
+  <meta name="keywords" content="moot court, Indian law, Supreme Court of India, advocacy practice, law students" />
+  <meta property="og:title" content="Benchroom — Practice the art of argument." />
+  <meta property="og:description" content="Argue landmark Indian judgments against an AI courtroom opponent and receive a detailed advocacy scorecard." />
+  <meta property="og:type" content="website" />
+  <meta name="robots" content="index, follow" />
+  <link rel="stylesheet" href="/static/app.css" />
+  <script>{{ theme_bootstrap|safe }}</script>
+  {% block head %}{% endblock %}
+</head>
+<body class="min-h-dvh antialiased" data-signed-in="{{ 'true' if user else 'false' }}">
+  <div class="court-backdrop" aria-hidden="true"></div>
+  <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[60] focus:rounded-full focus:bg-[var(--surface-solid)] focus:px-4 focus:py-2 focus:text-sm focus:text-primary">Skip to content</a>
+  {% block body %}{% endblock %}
+  <script src="/static/app.js" defer></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

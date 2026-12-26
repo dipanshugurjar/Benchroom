@@ -1,0 +1,20 @@
+{% extends "site.html" %}
+{% from "partials/ui.html" import btn %}
+
+{% block title %}Scorecard — Benchroom{% endblock %}
+{% block description %}Your moot court scorecard: an overall score, criterion-by-criterion feedback grounded in your transcript, and concrete ways to improve.{% endblock %}
+
+{% block content %}
+<div class="mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 sm:py-14">
+  <div class="reveal" data-reveal data-variant="up">
+    <div class="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-hairline px-6 py-12 text-center">
+      <div class="text-tertiary">{{ icon('scales', 'size-6') }}</div>
+      <h3 class="text-[1rem] font-semibold text-primary">That session could not be found</h3>
+      <p class="max-w-md text-[0.875rem] leading-relaxed text-secondary">It may have been deleted, or it belongs to another account.</p>
+      <div class="mt-1">
+        <a href="/dashboard" class="{{ btn('primary', 'md') }}">Back to dashboard</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

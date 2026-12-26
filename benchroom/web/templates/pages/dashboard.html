@@ -1,0 +1,341 @@
+{% extends "site.html" %}
+{% from "partials/ui.html" import btn, badge_cls, notice_cls, card_cls, eyebrow_cls %}
+
+{% block title %}Performance — Benchroom{% endblock %}
+{% block description %}Your Benchroom dashboard: practice history, average and highest scores, total practice time, bookmarked cases and areas to improve.{% endblock %}
+
+{% set scored = sessions|selectattr('score')|list %}
+
+{% block content %}
+<div class="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
+
+  {# Header #}
+  <header class="reveal flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between" data-reveal data-variant="up">
+    <div class="flex flex-col gap-2">
+      <p class="{{ eyebrow_cls() }}">Performance</p>
+      <h1 class="text-balance text-[1.9rem] font-semibold leading-[1.12] tracking-[-0.035em] text-primary sm:text-[2.2rem]">
+        Welcome back, {{ first_name }}.
+      </h1>
+      <p class="max-w-xl text-[0.95rem] leading-relaxed text-secondary">
+        Every session you complete is scored and kept here, so you can see your advocacy
+        improving over time.
+      </p>
+    </div>
+    <a href="/practice" class="{{ btn('primary', 'lg', 'shrink-0') }}">
+      {{ icon('gavel', 'size-[18px]') }}
+      Start New Moot
+    </a>
+  </header>
+
+  {# Stats #}
+  <section aria-label="Practice statistics" class="reveal mt-8" data-reveal data-variant="up" style="transition-delay: 90ms">
+    <div class="{{ card_cls(strong=True, extra='grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-5') }}">
+      <div class="flex flex-col gap-1.5">
+        <span class="text-[0.72rem] font-medium uppercase tracking-[0.14em] text-tertiary">Average score</span>
+        <span class="text-[1.6rem] font-semibold leading-none tracking-[-0.03em] text-primary">{{ '—' if avg_pct is none else avg_pct }}</span>
+        <span class="text-[0.78rem] text-tertiary">{{ 'No scored sessions yet' if avg_pct is none else 'out of 100' }}</span>
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <span class="text-[0.72rem] font-medium uppercase tracking-[0.14em] text-tertiary">Highest score</span>
+        <span class="text-[1.6rem] font-semibold leading-none tracking-[-0.03em] text-primary">{{ '—' if best_pct is none else best_pct }}</span>
+        <span class="text-[0.78rem] text-tertiary">{{ '—' if best_pct is none else 'out of 100' }}</span>
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <span class="text-[0.72rem] font-medium uppercase tracking-[0.14em] text-tertiary">Total practice</span>
+        <span class="text-[1.6rem] font-semibold leading-none tracking-[-0.03em] text-primary">{{ total_seconds|duration_words }}</span>
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <span class="text-[0.72rem] font-medium uppercase tracking-[0.14em] text-tertiary">Cases completed</span>
+        <span class="text-[1.6rem] font-semibold leading-none tracking-[-0.03em] text-primary">{{ cases_completed }}</span>
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <span class="text-[0.72rem] font-medium uppercase tracking-[0.14em] text-tertiary">Bookmarked cases</span>
+        <span class="text-[1.6rem] font-semibold leading-none tracking-[-0.03em] text-primary">{{ bookmark_count }}</span>
+      </div>
+    </div>
+  </section>
+
+  {# Trend + improvement #}
+  <div class="mt-6 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+    <div class="reveal h-full" data-reveal data-variant="up" style="transition-delay: 140ms">
+      <div class="{{ card_cls(extra='flex h-full flex-col gap-5') }}">
+        <div class="flex items-center justify-between gap-3">
+          <span class="inline-flex items-center gap-2 text-tertiary">
+            {{ icon('chart', 'size-4') }}
+            <span class="{{ eyebrow_cls() }}">Performance over time</span>
+          </span>
+          {% if scored %}
+          <span class="text-[0.75rem] text-tertiary">Last {{ trend|length }} scored {{ 'session' if trend|length == 1 else 'sessions' }}</span>
+          {% endif %}
+        </div>
+        {% if trend %}
+        <div class="flex items-end gap-1.5" role="img"
+             aria-label="Score trend across the last {{ trend|length }} scored sessions, from {{ trend[0].pct }} to {{ trend[-1].pct }} out of 100.">
+          {% for point in trend %}
+          <div class="flex min-w-0 flex-1 flex-col items-center gap-1.5">
+            <div class="flex h-24 w-full items-end">
+              <div class="w-full rounded-t-md bg-[var(--accent)] transition-[height] duration-500"
+                   style="height: {{ [4, point.pct]|max }}%; opacity: {{ 0.45 + (point.pct / 100) * 0.55 }}"></div>
+            </div>
+            <span class="text-[0.62rem] tabular-nums text-tertiary">{{ point.pct }}</span>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-hairline px-6 py-6 text-center">
+          <div class="text-tertiary">{{ icon('chart', 'size-5') }}</div>
+          <h3 class="text-[1rem] font-semibold text-primary">No scores to chart yet</h3>
+          <p class="max-w-md text-[0.875rem] leading-relaxed text-secondary">Complete a session through the courtroom and your scores will appear here.</p>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="reveal h-full" data-reveal data-variant="up" style="transition-delay: 200ms">
+      <div class="{{ card_cls(extra='flex h-full flex-col gap-4') }}">
+        <span class="inline-flex items-center gap-2 text-tertiary">
+          {{ icon('scales', 'size-4') }}
+          <span class="{{ eyebrow_cls() }}">Areas for improvement</span>
+        </span>
+        {% if weakest %}
+        <ul class="flex flex-col gap-4">
+          {% for c in weakest %}
+          <li class="flex flex-col gap-1.5">
+            <div class="flex items-baseline justify-between gap-2">
+              <span class="text-[0.85rem] font-medium text-primary">{{ c.label }}</span>
+              <span class="text-[0.8rem] tabular-nums text-tertiary">{{ c.avg }}%</span>
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <div class="h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-sunken)]" role="progressbar"
+                   aria-valuenow="{{ c.avg }}" aria-valuemin="0" aria-valuemax="100">
+                <div class="h-full rounded-full bg-[var(--accent)] transition-[width] duration-700 ease-[var(--ease-out-soft)]" style="width: {{ c.avg }}%"></div>
+              </div>
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="text-[0.85rem] leading-relaxed text-secondary">
+          Once you have completed a few sessions, your weakest criteria across them will be
+          summarised here.
+        </p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  {# Session history #}
+  <section aria-label="Session history" class="reveal mt-12 flex flex-col gap-5" data-reveal data-variant="up">
+    <div class="flex flex-col gap-3">
+      <div class="flex flex-col gap-3">
+        <h2 class="max-w-2xl text-balance text-[1.6rem] font-semibold leading-[1.15] text-primary sm:text-[2rem]">Session history</h2>
+        <p class="max-w-2xl text-pretty text-[0.95rem] leading-relaxed text-secondary">Full transcripts and scorecards for every moot you have practised.</p>
+      </div>
+    </div>
+
+    <div data-session-list class="flex flex-col gap-3">
+      <div data-session-error hidden class="{{ notice_cls('critical') }}" role="note">
+        <div class="flex flex-col gap-1"><span class="text-pretty opacity-90" data-session-error-text></span></div>
+      </div>
+      {% if not sessions %}
+      <div class="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-hairline px-6 py-12 text-center">
+        <div class="text-tertiary">{{ icon('scales', 'size-6') }}</div>
+        <h3 class="text-[1rem] font-semibold text-primary">No sessions yet</h3>
+        <p class="max-w-md text-[0.875rem] leading-relaxed text-secondary">Your practice sessions, transcripts and scorecards will appear here once you complete your first moot.</p>
+        <div class="mt-1">
+          <a href="/practice" class="{{ btn('primary', 'md') }}">
+            {{ icon('gavel', 'size-4') }}
+            Start your first moot
+          </a>
+        </div>
+      </div>
+      {% else %}
+      <ul class="flex flex-col gap-3">
+        {% for s in sessions %}
+        <li>
+          <div class="{{ card_cls(extra='flex flex-col gap-4') }}">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div class="flex min-w-0 flex-col gap-1.5">
+                <a href="/cases/{{ s.caseSlug }}" class="truncate text-[0.98rem] font-medium text-primary transition-colors hover:text-secondary">{{ s.caseShortTitle }}</a>
+                <p class="text-[0.78rem] text-tertiary">{{ s.citation }} · {{ s.startedAt|datetime }}</p>
+              </div>
+              {% if s.score %}
+              {% set tone = 'positive' if s.score.pct >= 70 else ('caution' if s.score.pct >= 45 else 'critical') %}
+              <span class="{{ badge_cls(tone) }}">{{ s.score.pct }} / 100</span>
+              {% else %}
+              <span class="{{ badge_cls('neutral') }}">Not scored</span>
+              {% endif %}
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="{{ badge_cls('neutral') }}">{{ s.userRoleLabel }}</span>
+              <span class="{{ badge_cls('neutral') }}">vs {{ s.aiRoleLabel }}</span>
+              <span class="{{ badge_cls('neutral') }}">{{ s.modeLabel }}</span>
+              {% if s.engine == 'demo' %}<span class="{{ badge_cls('caution') }}">Demo mode</span>{% endif %}
+              {% if s.status == 'active' %}<span class="{{ badge_cls('accent') }}">In progress</span>{% endif %}
+            </div>
+
+            <dl class="flex flex-wrap gap-x-6 gap-y-2 text-[0.8rem] text-secondary">
+              <div class="flex items-center gap-1.5">
+                <dt class="text-tertiary">Duration</dt>
+                <dd class="tabular-nums">{{ s.elapsedSeconds|duration_words }}</dd>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <dt class="text-tertiary">Issues covered</dt>
+                <dd class="tabular-nums">{{ s.coveredIssueCount }}/{{ s.totalIssues }}</dd>
+              </div>
+            </dl>
+
+            <div class="flex flex-wrap items-center gap-2">
+              {% if s.score %}
+              <a href="/results?session={{ s.id }}" class="{{ btn('primary', 'sm') }}">View scorecard</a>
+              {% elif s.status == 'active' %}
+              <a href="/courtroom?session={{ s.id }}" class="{{ btn('primary', 'sm') }}">Resume session</a>
+              {% else %}
+              <a href="/practice?case={{ s.caseSlug }}" class="{{ btn('primary', 'sm') }}">Practise this case</a>
+              {% endif %}
+              <a href="/cases/{{ s.caseSlug }}" class="{{ btn('ghost', 'sm') }}">Review case</a>
+              <button type="button" class="{{ btn('ghost', 'sm', 'ml-auto text-tertiary hover:text-[#b3261e]') }}"
+                      data-session-delete data-session-id="{{ s.id }}"
+                      data-session-label="{{ s.caseShortTitle }} · {{ s.startedAt|datetime }}">
+                {{ icon('trash', 'size-4') }}
+                Delete
+              </button>
+            </div>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+  </section>
+
+  {# Bookmarks #}
+  <section aria-label="Bookmarked cases" class="reveal mt-12 flex flex-col gap-5" data-reveal data-variant="up">
+    <div class="flex flex-col gap-3">
+      <div class="flex flex-col gap-3">
+        <h2 class="max-w-2xl text-balance text-[1.6rem] font-semibold leading-[1.15] text-primary sm:text-[2rem]">Bookmarked cases</h2>
+        <p class="max-w-2xl text-pretty text-[0.95rem] leading-relaxed text-secondary">Cases you have saved from the library.</p>
+      </div>
+    </div>
+    {% if not bookmarked_cases %}
+    <div class="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-hairline px-6 py-12 text-center">
+      <div class="text-tertiary">{{ icon('bookmark-filled', 'size-5') }}</div>
+      <h3 class="text-[1rem] font-semibold text-primary">No bookmarks yet</h3>
+      <p class="max-w-md text-[0.875rem] leading-relaxed text-secondary">Bookmark cases from the library to keep them close at hand.</p>
+      <div class="mt-1">
+        <a href="/cases" class="{{ btn('secondary', 'md') }}">Browse the library</a>
+      </div>
+    </div>
+    {% else %}
+    <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {% for c in bookmarked_cases %}
+      <li>
+        <a href="/cases/{{ c.slug }}" class="block h-full">
+          <div class="{{ card_cls(extra='flex h-full flex-col gap-3 transition-colors hover:border-hairline-strong') }}">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="{{ badge_cls('accent') }}">{{ c.primaryCategory }}</span>
+              <span class="{{ badge_cls(c.difficulty|tone) }}">{{ c.difficulty }}</span>
+            </div>
+            <h3 class="text-[0.95rem] font-medium text-primary">{{ c.shortTitle }}</h3>
+            <p class="text-[0.78rem] text-tertiary">{{ c.year }} · {{ c.citation }}</p>
+          </div>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+
+  <div class="reveal" data-reveal data-variant="up">
+    <div class="{{ notice_cls('neutral', 'mt-10') }}" role="note">
+      <div class="flex flex-col gap-1">
+        <span class="text-pretty opacity-90">Scores shown here are practice feedback produced by Benchroom. They are not official competition results and carry no legal weight.</span>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+{# Delete session confirmation #}
+<div data-session-modal hidden class="fixed inset-0 z-50 flex items-end justify-center p-3 sm:items-center sm:p-6">
+  <div class="absolute inset-0 animate-fade bg-[color-mix(in_oklab,var(--surface-page)_62%,#000)] backdrop-blur-md" data-session-modal-close aria-hidden="true"></div>
+  <div role="dialog" aria-modal="true" aria-label="Delete this session?"
+       class="glass-strong sheen relative w-full max-w-md animate-rise overflow-hidden rounded-2xl">
+    <div class="flex flex-col gap-1.5 border-b border-hairline px-5 py-4 sm:px-6">
+      <h2 class="text-[1.05rem] font-semibold tracking-[-0.02em] text-primary">Delete this session?</h2>
+      <p class="text-[0.82rem] leading-relaxed text-secondary">This permanently removes the session, its transcript and its scorecard. This cannot be undone.</p>
+    </div>
+    <div class="max-h-[60vh] overflow-y-auto px-5 py-4 sm:px-6">
+      <p data-session-modal-body class="text-[0.875rem] leading-relaxed text-secondary"></p>
+    </div>
+    <div class="flex flex-wrap justify-end gap-2 border-t border-hairline bg-[var(--surface-glass-subtle)] px-5 py-3.5 sm:px-6">
+      <button type="button" data-session-modal-cancel class="{{ btn('ghost', 'md') }}">Cancel</button>
+      <button type="button" data-session-modal-confirm class="{{ btn('danger', 'md') }}">Delete session</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  "use strict";
+  var modal = document.querySelector("[data-session-modal]");
+  if (!modal) return;
+  var body = modal.querySelector("[data-session-modal-body]");
+  var confirmBtn = modal.querySelector("[data-session-modal-confirm]");
+  var cancelBtn = modal.querySelector("[data-session-modal-cancel]");
+  var closeBtn = modal.querySelector("[data-session-modal-close]");
+  var errorBox = document.querySelector("[data-session-error]");
+  var errorText = document.querySelector("[data-session-error-text]");
+  var targetId = null;
+  var busy = false;
+
+  function showError(message) {
+    if (!errorBox) return;
+    errorText.textContent = message;
+    errorBox.hidden = false;
+  }
+  function open(id, label) {
+    targetId = id;
+    body.textContent = label;
+    confirmBtn.disabled = false;
+    confirmBtn.textContent = "Delete session";
+    modal.hidden = false;
+  }
+  function close() {
+    if (busy) return;
+    modal.hidden = true;
+    targetId = null;
+  }
+
+  Array.prototype.slice.call(document.querySelectorAll("[data-session-delete]")).forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      if (errorBox) errorBox.hidden = true;
+      open(btn.getAttribute("data-session-id"), btn.getAttribute("data-session-label"));
+    });
+  });
+
+  cancelBtn.addEventListener("click", close);
+  if (closeBtn) closeBtn.addEventListener("click", close);
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
+
+  confirmBtn.addEventListener("click", function () {
+    if (!targetId || busy) return;
+    busy = true;
+    confirmBtn.disabled = true;
+    confirmBtn.textContent = "Deleting…";
+    window.benchroom.api("/api/sessions/" + encodeURIComponent(targetId), { method: "DELETE" })
+      .then(function () { window.location.reload(); })
+      .catch(function (err) {
+        busy = false;
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = "Delete session";
+        modal.hidden = true;
+        showError(err && err.message ? err.message : "That session could not be deleted.");
+      });
+  });
+})();
+</script>
+{% endblock %}

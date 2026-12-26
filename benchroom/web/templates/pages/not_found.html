@@ -1,0 +1,61 @@
+{% extends "site.html" %}
+{% from "partials/ui.html" import btn, card_cls, eyebrow_cls %}
+
+{% block title %}Not found · Benchroom{% endblock %}
+{% block description %}That page was not found in Benchroom. Return to the case library or start a practice session.{% endblock %}
+
+{% block content %}
+
+<div class="mx-auto flex w-full max-w-3xl flex-col items-center px-4 py-16 text-center sm:px-6 sm:py-24">
+  <div class="reveal animate-rise flex w-full flex-col items-center gap-5" data-reveal data-variant="up">
+    <span class="icon-tile grid size-14 place-items-center rounded-2xl text-secondary">
+      {{ icon('search', 'size-6') }}
+    </span>
+    <p class="{{ eyebrow_cls() }}">Error 404</p>
+    <h1 class="text-balance text-[1.8rem] font-semibold leading-[1.14] tracking-[-0.035em] text-primary sm:text-[2.1rem]">
+      This page could not be found
+    </h1>
+    <p class="max-w-md text-pretty text-[0.95rem] leading-relaxed text-secondary">
+      The page you were looking for may have been moved, renamed, or never existed. If you
+      followed a link to a case, it may have been withdrawn from the library.
+    </p>
+    <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
+      <a href="/cases" class="{{ btn('primary', 'lg') }}">
+        {{ icon('scales', 'size-[18px]') }}
+        Browse the library
+      </a>
+      <a href="/" class="{{ btn('secondary', 'lg') }}">Back to home</a>
+    </div>
+  </div>
+
+  <div class="reveal mt-10 w-full" data-reveal data-variant="scale" style="transition-delay: 90ms">
+    <div class="{{ card_cls(extra='flex flex-col gap-3 p-5 text-left sm:p-6') }}">
+      <h2 class="text-[0.98rem] font-semibold tracking-[-0.02em] text-primary">Where to go next</h2>
+      <ul class="flex flex-col gap-2 text-[0.88rem] leading-relaxed text-secondary">
+        <li class="flex gap-2">
+          {{ icon('check', 'mt-0.5 size-4 shrink-0 text-[var(--accent)]') }}
+          <span>
+            <a href="/cases" class="font-medium text-primary underline decoration-[var(--hairline-strong)] underline-offset-4">Open the case library</a>
+            to browse landmark Indian judgments by area of law, difficulty and year.
+          </span>
+        </li>
+        <li class="flex gap-2">
+          {{ icon('check', 'mt-0.5 size-4 shrink-0 text-[var(--accent)]') }}
+          <span>
+            <a href="/practice" class="font-medium text-primary underline decoration-[var(--hairline-strong)] underline-offset-4">Start a practice session</a>
+            and argue your chosen case against an AI courtroom opponent.
+          </span>
+        </li>
+        <li class="flex gap-2">
+          {{ icon('check', 'mt-0.5 size-4 shrink-0 text-[var(--accent)]') }}
+          <span>
+            <a href="/" class="font-medium text-primary underline decoration-[var(--hairline-strong)] underline-offset-4">Return to the homepage</a>
+            to learn how Benchroom works.
+          </span>
+        </li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

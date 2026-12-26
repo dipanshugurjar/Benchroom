@@ -1,0 +1,81 @@
+{% extends "site.html" %}
+{% from "partials/ui.html" import btn, notice_cls, card_cls, field_cls %}
+
+{# Ported from `src/app/(site)/signin/page.tsx`, `AuthPanel.tsx` and
+   `SignInForm.tsx`. #}
+
+{% block title %}Sign in — Benchroom{% endblock %}
+{% block description %}Sign in to Benchroom to keep your practice history, transcripts and scorecards.{% endblock %}
+
+{% block content %}
+<div class="mx-auto flex w-full max-w-md flex-col gap-6 px-4 py-14 sm:py-20">
+  <div class="reveal flex flex-col items-center gap-5 text-center" data-reveal data-variant="up">
+    <a href="/" aria-label="Benchroom home">
+      <span class="inline-flex items-center gap-2.5">
+        <svg viewBox="0 0 32 32" fill="none" aria-hidden="true" class="size-7">
+          <rect x="3.1" y="3.1" width="25.8" height="19.4" rx="6.2" stroke="currentColor" stroke-width="2" />
+          <path d="M9.6 22.4V29.2L16.6 22.4H9.6Z" fill="currentColor" />
+          <path d="M8.7 13.9h14.6" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          <path d="M11.6 13.9v3.9M20.4 13.9v3.9" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+        </svg>
+        <span class="flex flex-col leading-none">
+          <span class="text-[0.95rem] font-semibold tracking-[-0.02em] text-primary">Benchroom</span>
+          <span class="mt-1 text-[0.66rem] font-medium uppercase tracking-[0.16em] text-tertiary">Practice the art of argument</span>
+        </span>
+      </span>
+    </a>
+    <div class="flex flex-col gap-2">
+      <h1 class="text-[1.6rem] font-semibold leading-tight tracking-[-0.03em] text-primary">Sign in to Benchroom</h1>
+      <p class="text-pretty text-[0.9rem] leading-relaxed text-secondary">Your sessions, transcripts and scorecards stay with your account.</p>
+    </div>
+  </div>
+
+  <div class="reveal" data-reveal data-variant="up" style="transition-delay: 90ms">
+    <div class="{{ card_cls(strong=True, extra='flex flex-col gap-5') }}">
+      <form id="signin-form" class="flex flex-col gap-5" data-next="{{ next_path }}" novalidate>
+        <div data-form-error {% if not error %}hidden{% endif %} class="{{ notice_cls('critical') }}" role="note">
+          <div class="flex flex-col gap-1"><span class="text-pretty opacity-90" data-error-text>{{ error or '' }}</span></div>
+        </div>
+
+        <div class="flex flex-col gap-2">
+          <label for="email" class="flex items-baseline justify-between gap-3 text-[0.82rem] font-medium text-primary"><span>Email address</span></label>
+          <input id="email" name="email" type="email" autocomplete="email" required placeholder="you@example.com" class="{{ field_cls() }}" />
+        </div>
+
+        <div class="flex flex-col gap-2">
+          <div class="flex flex-col gap-2">
+            <label for="password" class="flex items-baseline justify-between gap-3 text-[0.82rem] font-medium text-primary"><span>Password</span></label>
+            <input id="password" name="password" type="password" autocomplete="current-password" required placeholder="Your password" class="{{ field_cls() }}" />
+          </div>
+          <a href="/reset" class="self-end text-[0.78rem] font-medium text-tertiary transition-colors hover:text-secondary">Forgot your password?</a>
+        </div>
+
+        <button type="submit" class="{{ btn('primary', 'lg', 'w-full') }}" data-submit data-idle="Sign In" data-busy="Signing in…">
+          {{ icon('gavel', 'size-[18px]') }}
+          <span data-submit-label>Sign In</span>
+        </button>
+
+        {% if google_configured %}
+        <div class="h-px w-full bg-[var(--hairline)]"></div>
+        <a href="/api/auth/google?next={{ next_path|urlencode }}" class="{{ btn('secondary', 'md', 'w-full') }}">
+          <svg viewBox="0 0 24 24" aria-hidden="true" class="size-[18px]">
+            <path fill="#4285F4" d="M21.6 12.23c0-.7-.06-1.37-.18-2.02H12v3.82h5.38a4.6 4.6 0 0 1-2 3.02v2.5h3.24c1.9-1.75 2.98-4.32 2.98-7.32Z" />
+            <path fill="#34A853" d="M12 22c2.7 0 4.96-.9 6.62-2.43l-3.24-2.5c-.9.6-2.05.96-3.38.96-2.6 0-4.8-1.76-5.58-4.12H3.06v2.59A10 10 0 0 0 12 22Z" />
+            <path fill="#FBBC05" d="M6.42 13.9a6 6 0 0 1 0-3.8V7.5H3.06a10 10 0 0 0 0 9l3.36-2.6Z" />
+            <path fill="#EA4335" d="M12 5.98c1.47 0 2.79.5 3.83 1.5l2.87-2.87C16.96 2.99 14.7 2 12 2A10 10 0 0 0 3.06 7.5l3.36 2.6C7.2 7.74 9.4 5.98 12 5.98Z" />
+          </svg>
+          Continue with Google
+        </a>
+        {% endif %}
+      </form>
+    </div>
+  </div>
+
+  <div class="reveal text-center text-[0.85rem] text-secondary" data-reveal data-variant="up" style="transition-delay: 160ms">
+    New to Benchroom?
+    <a href="/signup{% if next_raw %}?next={{ next_path|urlencode }}{% endif %}" class="font-medium text-primary underline decoration-[var(--hairline-strong)] underline-offset-4">Create an account</a>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}<script src="/static/auth.js" defer></script>{% endblock %}

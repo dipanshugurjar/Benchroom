@@ -1,0 +1,132 @@
+{# Primary site header — ported from `src/components/site/SiteHeader.tsx`. #}
+{% from "partials/ui.html" import btn %}
+{% set nav = [
+  {'href': '/cases', 'label': 'Case Library'},
+  {'href': '/practice', 'label': 'Practice'},
+  {'href': '/live', 'label': 'Live 1v1'},
+  {'href': '/dashboard', 'label': 'Performance'}
+] %}
+{% set theme_order = [
+  {'value': 'light', 'label': 'Light', 'icon': 'sun'},
+  {'value': 'dark', 'label': 'Dark', 'icon': 'moon'},
+  {'value': 'system', 'label': 'System', 'icon': 'monitor'}
+] %}
+{% macro is_active(href) -%}{{ 'true' if (current_path == href or (href != '/' and current_path.startswith(href ~ '/'))) else 'false' }}{%- endmacro %}
+
+<header class="sticky top-0 z-40 px-4 pt-3 sm:px-6 sm:pt-4">
+  <div class="glass-strong mx-auto flex h-14 w-full max-w-6xl items-center gap-4 rounded-full px-4 sm:h-16 sm:px-5">
+    <a href="/" aria-label="Benchroom home" class="shrink-0">
+      <span class="inline-flex items-center gap-2.5">
+        <svg viewBox="0 0 32 32" fill="none" aria-hidden="true" class="size-6">
+          <rect x="3.1" y="3.1" width="25.8" height="19.4" rx="6.2" stroke="currentColor" stroke-width="2" />
+          <path d="M9.6 22.4V29.2L16.6 22.4H9.6Z" fill="currentColor" />
+          <path d="M8.7 13.9h14.6" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          <path d="M11.6 13.9v3.9M20.4 13.9v3.9" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+        </svg>
+        <span class="flex flex-col leading-none">
+          <span class="text-[0.95rem] font-semibold tracking-[-0.02em] text-primary">Benchroom</span>
+        </span>
+      </span>
+    </a>
+
+    <nav aria-label="Primary" class="ml-2 hidden items-center gap-1 md:flex">
+      {% for item in nav %}
+      <a href="{{ item.href }}"{% if is_active(item.href) == 'true' %} aria-current="page"{% endif %}
+         class="linger-fill rounded-full px-3.5 py-2 text-[0.85rem] font-medium {% if is_active(item.href) == 'true' %}bg-[var(--surface-sunken)] text-primary{% else %}text-secondary hover:text-primary{% endif %}">{{ item.label }}</a>
+      {% endfor %}
+    </nav>
+
+    <div class="ml-auto flex items-center gap-2">
+      <div class="hidden md:block">
+        <div role="radiogroup" aria-label="Colour theme" class="inline-flex gap-0.5 rounded-full border border-hairline bg-[var(--surface-glass-subtle)] p-0.5">
+          {% for t in theme_order %}
+          <button type="button" role="radio" data-theme-value="{{ t.value }}" aria-checked="false" aria-label="{{ t.label }}" title="{{ t.label }}"
+                  data-active-class="grid size-7 place-items-center rounded-full transition-colors duration-200 bg-[var(--surface-solid)] text-primary shadow-[var(--shadow-ambient)]"
+                  data-idle-class="grid size-7 place-items-center rounded-full transition-colors duration-200 text-tertiary hover:text-secondary">
+            {{ icon(t.icon, 'size-[15px]') }}
+          </button>
+          {% endfor %}
+        </div>
+      </div>
+
+      {% if user %}
+      <div class="relative" data-menu-root>
+        <button type="button" data-menu-trigger aria-haspopup="menu" aria-expanded="false"
+                class="inline-flex items-center gap-2 rounded-full border border-hairline bg-[var(--surface-glass-subtle)] py-1 pl-1 pr-2.5 text-[0.82rem] font-medium text-primary transition-colors hover:border-hairline-strong">
+          <span class="grid size-7 place-items-center rounded-full bg-[var(--surface-sunken)] text-[0.68rem] font-semibold text-secondary">
+            {% if user.name|initials %}{{ user.name|initials }}{% else %}{{ icon('user', 'size-3.5') }}{% endif %}
+          </span>
+          <span class="hidden max-w-[8rem] truncate sm:inline">{{ user.name }}</span>
+          {{ icon('chevron-down', 'size-3.5 text-tertiary') }}
+        </button>
+
+        <div role="menu" data-menu-panel hidden
+             class="glass-strong absolute right-0 top-[calc(100%+0.5rem)] z-50 w-60 animate-fade overflow-hidden rounded-xl p-1.5">
+          <div class="border-b border-hairline px-3 py-2.5">
+            <p class="truncate text-[0.85rem] font-medium text-primary">{{ user.name }}</p>
+            <p class="truncate text-[0.75rem] text-tertiary">{{ user.email }}</p>
+          </div>
+          <div class="flex flex-col py-1">
+            <a role="menuitem" href="/dashboard" class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-[0.85rem] text-secondary transition-colors hover:bg-[var(--surface-sunken)] hover:text-primary">
+              {{ icon('chart', 'size-4') }} Performance
+            </a>
+            <a role="menuitem" href="/account" class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-[0.85rem] text-secondary transition-colors hover:bg-[var(--surface-sunken)] hover:text-primary">
+              {{ icon('user', 'size-4') }} Account and data
+            </a>
+          </div>
+          <div class="flex items-center justify-between gap-2 border-t border-hairline px-3 py-2.5">
+            <span class="text-[0.75rem] text-tertiary">Theme</span>
+            <button type="button" data-theme-cycle aria-label="Switch colour theme" title="Switch colour theme"
+                    class="inline-flex size-7 items-center justify-center rounded-full text-tertiary transition-colors hover:text-secondary">
+              <span data-theme-show="light">{{ icon('sun', 'size-[15px]') }}</span>
+              <span data-theme-show="dark" class="hidden">{{ icon('moon', 'size-[15px]') }}</span>
+              <span data-theme-show="system" class="hidden">{{ icon('monitor', 'size-[15px]') }}</span>
+            </button>
+          </div>
+          <div class="border-t border-hairline p-1.5">
+            <button role="menuitem" type="button" data-signout
+                    class="w-full rounded-lg px-3 py-2 text-left text-[0.85rem] text-secondary transition-colors hover:bg-[var(--surface-sunken)] hover:text-primary">Sign out</button>
+          </div>
+        </div>
+      </div>
+      {% else %}
+      <a href="/signin" class="hidden rounded-full px-3.5 py-2 text-[0.85rem] font-medium text-secondary transition-colors hover:text-primary md:inline-flex">Sign In</a>
+      {% endif %}
+
+      <a href="{{ '/practice' if user else '/signup' }}" class="{{ btn('primary', 'sm', 'hidden sm:inline-flex') }}">Start Mooting</a>
+
+      <button type="button" data-mobile-toggle aria-expanded="false" aria-controls="mobile-nav" aria-label="Open menu"
+              class="{{ btn('ghost', 'icon', 'md:hidden') }}">
+        <span data-nav-icon="open"><svg viewBox="0 0 24 24" class="size-[18px]" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg></span>
+        <span data-nav-icon="close" class="hidden">{{ icon('close', 'size-[18px]') }}</span>
+      </button>
+    </div>
+  </div>
+
+  <div id="mobile-nav" data-mobile-panel hidden
+       class="glass-strong animate-fade mx-auto mt-2 w-full max-w-6xl overflow-hidden rounded-3xl md:hidden">
+    <nav aria-label="Mobile" class="mx-auto flex w-full max-w-6xl flex-col gap-1 px-4 py-3">
+      {% for item in nav %}
+      <a href="{{ item.href }}"{% if is_active(item.href) == 'true' %} aria-current="page"{% endif %}
+         class="rounded-xl px-3.5 py-2.5 text-[0.9rem] font-medium transition-colors {% if is_active(item.href) == 'true' %}bg-[var(--surface-sunken)] text-primary{% else %}text-secondary hover:text-primary{% endif %}">{{ item.label }}</a>
+      {% endfor %}
+      <div class="mt-1 flex items-center justify-between gap-3 border-t border-hairline pt-3">
+        <span class="text-[0.8rem] text-tertiary">Theme</span>
+        <button type="button" data-theme-cycle aria-label="Switch colour theme" title="Switch colour theme"
+                class="inline-flex size-7 items-center justify-center rounded-full text-tertiary transition-colors hover:text-secondary">
+          <span data-theme-show="light">{{ icon('sun', 'size-[15px]') }}</span>
+          <span data-theme-show="dark" class="hidden">{{ icon('moon', 'size-[15px]') }}</span>
+          <span data-theme-show="system" class="hidden">{{ icon('monitor', 'size-[15px]') }}</span>
+        </button>
+      </div>
+      <div class="mt-2 flex flex-col gap-2">
+        {% if user %}
+        <a href="/account" class="rounded-xl px-3.5 py-2.5 text-[0.9rem] font-medium text-secondary hover:text-primary">Account and data</a>
+        {% else %}
+        <a href="/signin" class="{{ btn('secondary', 'md', 'w-full') }}">Sign In</a>
+        {% endif %}
+        <a href="{{ '/practice' if user else '/signup' }}" class="{{ btn('primary', 'md', 'w-full') }}">Start Mooting</a>
+      </div>
+    </nav>
+  </div>
+</header>

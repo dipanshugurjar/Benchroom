@@ -1,0 +1,158 @@
+{% extends "site.html" %}
+{% from "partials/ui.html" import btn, card_cls, eyebrow_cls, notice_cls %}
+
+{% block title %}Privacy and recording · Benchroom{% endblock %}
+{% block description %}How Benchroom handles your microphone, camera, transcripts and account data, and the controls you have over all of it.{% endblock %}
+
+{% block content %}
+
+<div class="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6 sm:py-14">
+  <header class="reveal flex flex-col gap-3" data-reveal data-variant="up">
+    <p class="{{ eyebrow_cls() }}">Privacy</p>
+    <h1 class="text-balance text-[1.8rem] font-semibold leading-[1.14] tracking-[-0.035em] text-primary sm:text-[2.1rem]">
+      Privacy and recording
+    </h1>
+    <p class="text-[0.98rem] leading-relaxed text-secondary">
+      Benchroom is built so that you can practise freely. Nothing about your voice or your
+      appearance is recorded, profiled or stored by default.
+    </p>
+  </header>
+
+  <div class="reveal mt-8" data-reveal data-variant="up" style="transition-delay: 80ms">
+    <div class="{{ notice_cls('neutral') }}" role="note">
+      <span class="mt-0.5 shrink-0">{{ icon('shield', 'size-4') }}</span>
+      <div class="flex flex-col gap-1">
+        <span class="text-pretty opacity-90">
+          The plain summary: your microphone and camera are processed inside your browser. Only the
+          text transcript of a session is kept, and only for your own account.
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <div class="mt-10 flex flex-col gap-10">
+    <section class="reveal flex flex-col gap-3" data-reveal data-variant="up">
+      <h2 class="text-[1.1rem] font-semibold tracking-[-0.02em] text-primary">Microphone audio</h2>
+      <div class="flex flex-col gap-3 text-[0.92rem] leading-relaxed text-secondary">
+        <p>
+          When you practise in a voice mode, your speech is transcribed on your device using your
+          browser's built-in speech recognition. The audio itself is not uploaded to
+          Benchroom's servers and is not retained. Only the resulting text is sent, so the AI
+          can respond and the session can be scored.
+        </p>
+        <p>
+          If your browser does not support on-device speech recognition, voice modes are disabled
+          and text chat remains available.
+        </p>
+      </div>
+    </section>
+
+    <section class="reveal flex flex-col gap-3" data-reveal data-variant="up">
+      <h2 class="text-[1.1rem] font-semibold tracking-[-0.02em] text-primary">Camera video</h2>
+      <div class="flex flex-col gap-3 text-[0.92rem] leading-relaxed text-secondary">
+        <p>
+          Camera practice is always optional. When you enable it, the video is shown to you as a
+          local self-view and is never transmitted. Benchroom does not run facial analysis and
+          does not infer personality, honesty, emotion or competence from how you look.
+        </p>
+        <p>
+          Presentation feedback, where it appears, is limited to measurable properties of your
+          speech — pace, pauses, filler words — and to whether you looked away from the camera.
+          Where Benchroom cannot measure a behaviour, it reports it as unavailable rather than
+          estimating it.
+        </p>
+      </div>
+    </section>
+
+    <section class="reveal flex flex-col gap-3" data-reveal data-variant="up">
+      <h2 class="text-[1.1rem] font-semibold tracking-[-0.02em] text-primary">What is stored</h2>
+      <div class="flex flex-col gap-3 text-[0.92rem] leading-relaxed text-secondary">
+        <ul class="flex flex-col gap-2">
+          {% for item in [
+            "Your account details: name, email address and a securely hashed password.",
+            "Your session transcript, notes and scorecard, so you can review your practice.",
+            "Your preferences and bookmarked cases."
+          ] %}
+          <li class="flex gap-2">
+            {{ icon('check', 'mt-1 size-4 shrink-0 text-[var(--accent)]') }}
+            {{ item }}
+          </li>
+          {% endfor %}
+        </ul>
+        <p>
+          Sessions you practise without signing in are never stored on the server: they live only
+          in your browser tab and are gone when it closes.
+        </p>
+      </div>
+    </section>
+
+    <section class="reveal flex flex-col gap-3" data-reveal data-variant="up">
+      <h2 class="text-[1.1rem] font-semibold tracking-[-0.02em] text-primary">What is never stored</h2>
+      <div class="flex flex-col gap-3 text-[0.92rem] leading-relaxed text-secondary">
+        <ul class="flex flex-col gap-2">
+          {% for item in [
+            "Microphone audio and camera video, unless you explicitly consent to recording and the deployment supports it.",
+            "Any inference about your personality, character or ability from your voice or appearance."
+          ] %}
+          <li class="flex gap-2">
+            {{ icon('check', 'mt-1 size-4 shrink-0 text-[var(--accent)]') }}
+            {{ item }}
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </section>
+
+    <section class="reveal flex flex-col gap-3" data-reveal data-variant="up">
+      <h2 class="text-[1.1rem] font-semibold tracking-[-0.02em] text-primary">AI processing</h2>
+      <div class="flex flex-col gap-3 text-[0.92rem] leading-relaxed text-secondary">
+        <p>
+          Generating the AI's replies and scoring your session requires sending your
+          transcript to the AI provider configured for this deployment. Whether that provider is
+          live or running in Benchroom's labelled demo mode is shown on every session, and
+          seats are never passed off as a live model.
+        </p>
+      </div>
+    </section>
+
+    <section class="reveal flex flex-col gap-3" data-reveal data-variant="up">
+      <h2 class="text-[1.1rem] font-semibold tracking-[-0.02em] text-primary">Your controls</h2>
+      <div class="flex flex-col gap-3 text-[0.92rem] leading-relaxed text-secondary">
+        <p>
+          You can clear your entire practice history without touching your account, or delete your
+          account and everything in it, at any time. You can also download a complete copy of
+          everything Benchroom holds for you.
+        </p>
+        <div class="flex flex-wrap gap-3 pt-1">
+          <a href="/account" class="{{ btn('primary', 'md') }}">
+            {{ icon('gavel', 'size-4') }}
+            Manage your data
+          </a>
+          <a href="/cases" class="{{ btn('secondary', 'md') }}">Back to the library</a>
+        </div>
+      </div>
+    </section>
+
+    <div class="reveal" data-reveal data-variant="scale">
+      <div class="{{ card_cls(extra='flex flex-col gap-3') }}">
+        <div class="flex flex-col gap-3">
+          <div class="flex flex-col gap-3">
+            <h2 class="max-w-2xl text-balance text-[1.6rem] font-semibold leading-[1.15] text-primary sm:text-[2rem]">
+              A note on scoring and legal content
+            </h2>
+          </div>
+        </div>
+        <p class="text-[0.88rem] leading-relaxed text-secondary">{{ SCORECARD_DISCLAIMER }}</p>
+        <p class="text-[0.82rem] leading-relaxed text-tertiary">{{ SOURCE_NOTICE }}</p>
+        <p class="text-[0.82rem] leading-relaxed text-tertiary">
+          Benchroom is a practice tool. It is not a source of legal advice. Always verify a
+          provision, judgment or citation against the primary source before relying on it — the
+          <a href="/cases" class="underline decoration-[var(--hairline-strong)] underline-offset-4">case library</a>
+          lists a source for every case.
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

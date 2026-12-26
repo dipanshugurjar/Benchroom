@@ -1,0 +1,43 @@
+{% extends "site.html" %}
+{% from "partials/ui.html" import btn %}
+
+{% block title %}Scorecard — Benchroom{% endblock %}
+{% block description %}Your moot court scorecard: an overall score, criterion-by-criterion feedback grounded in your transcript, and concrete ways to improve.{% endblock %}
+
+{% block content %}
+<div class="mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 sm:py-14" data-guest-root>
+
+  {# Loading (default state) — replaced by results.js once the payload is read. #}
+  <div data-guest-loading class="flex flex-col gap-6" aria-hidden="true">
+    <div class="animate-shimmer h-8 w-2/3 rounded-xl bg-[linear-gradient(90deg,var(--surface-sunken),var(--hairline),var(--surface-sunken))]"></div>
+    <div class="animate-shimmer h-40 w-full rounded-xl bg-[linear-gradient(90deg,var(--surface-sunken),var(--hairline),var(--surface-sunken))]"></div>
+    <div class="animate-shimmer h-64 w-full rounded-xl bg-[linear-gradient(90deg,var(--surface-sunken),var(--hairline),var(--surface-sunken))]"></div>
+  </div>
+
+  {# Empty state — shown by results.js when the browser holds no guest scorecard. #}
+  <div data-guest-empty hidden>
+    <div class="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-hairline px-6 py-12 text-center">
+      <div class="text-tertiary">{{ icon('scales', 'size-6') }}</div>
+      <h3 class="text-[1rem] font-semibold text-primary">No guest scorecard in this browser</h3>
+      <p class="max-w-md text-[0.875rem] leading-relaxed text-secondary">Guest scorecards are held only for the current browser tab and are cleared when it closes. Sign in to keep a permanent history, or start a new session.</p>
+      <div class="mt-1">
+        <div class="flex flex-wrap items-center justify-center gap-3">
+          <a href="/practice" class="{{ btn('primary', 'md') }}">
+            {{ icon('gavel', 'size-4') }}
+            Start a session
+          </a>
+          <a href="/signin?next=%2Fdashboard" class="text-[0.85rem] font-medium text-secondary underline decoration-[var(--hairline-strong)] underline-offset-4 transition-colors hover:text-primary">Sign in for history</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {# Mount point — results.js builds the ScorecardView markup here. #}
+  <div data-guest-scorecard hidden></div>
+
+</div>
+
+<script type="application/json" id="scorecard-disclaimer">{{ SCORECARD_DISCLAIMER|tojson }}</script>
+{% endblock %}
+
+{% block scripts %}<script src="/static/results.js" defer></script>{% endblock %}

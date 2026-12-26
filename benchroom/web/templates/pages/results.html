@@ -1,0 +1,411 @@
+{% extends "site.html" %}
+{% from "partials/ui.html" import btn, badge_cls, notice_cls, card_cls, eyebrow_cls %}
+
+{% block title %}Scorecard — Benchroom{% endblock %}
+{% block description %}Your moot court scorecard: an overall score, criterion-by-criterion feedback grounded in your transcript, and concrete ways to improve.{% endblock %}
+
+{% set live = scorecard.engine == 'live' %}
+{% set assessed = scorecard.criteria|selectattr('score', 'ne', none)|list %}
+{% set practice_href = '/practice?case=' ~ meta.slug if meta.slug else '/practice' %}
+{% set case_href = '/cases/' ~ meta.slug if meta.slug else '/cases' %}
+{% set ring_pct = ((scorecard.overall / scorecard.scoredMax) * 100) if (scorecard.scoredMax and scorecard.scoredMax > 0) else 0 %}
+{% set ring_pct = [100, [0, ring_pct]|max]|min %}
+
+{% block content %}
+<div class="mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 sm:py-14">
+  <div class="flex flex-col gap-8">
+
+    {# Header #}
+    <header class="reveal flex flex-col gap-4" data-reveal data-variant="up">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="{{ badge_cls('accent' if live else 'caution') }}">{{ 'Live AI session' if live else 'Demo mode session' }}</span>
+        <span class="{{ badge_cls('neutral') }}">{{ scorecard.engineLabel }}</span>
+        {% if not signed_in %}<span class="{{ badge_cls('neutral') }}">Not saved — guest session</span>{% endif %}
+      </div>
+      <nav aria-label="Breadcrumb" class="text-[0.8rem]">
+        <a href="/cases" class="text-tertiary transition-colors hover:text-secondary">Case Library</a>
+        <span class="mx-2 text-tertiary">/</span>
+        <span class="text-secondary">{{ meta.shortTitle }}</span>
+      </nav>
+      <div class="flex flex-col gap-2">
+        <p class="{{ eyebrow_cls() }}">Moot court scorecard</p>
+        <h1 class="text-balance text-[1.75rem] font-semibold leading-[1.14] tracking-[-0.035em] text-primary sm:text-[2.1rem]">
+          {{ meta.title }}
+        </h1>
+        <p class="text-[0.85rem] text-tertiary">{{ meta.citation }}</p>
+      </div>
+    </header>
+
+    {# Disclaimer #}
+    <div class="reveal" data-reveal data-variant="up" style="transition-delay: 80ms">
+      <div class="{{ notice_cls('neutral') }}" role="note">
+        <span class="mt-0.5 shrink-0">{{ icon('sparkle', 'size-4') }}</span>
+        <div class="flex flex-col gap-1">
+          <span class="text-pretty opacity-90">{{ SCORECARD_DISCLAIMER }}</span>
+        </div>
+      </div>
+    </div>
+
+    {# Overall #}
+    <div class="reveal" data-reveal data-variant="scale" style="transition-delay: 120ms">
+      <div class="{{ card_cls(strong=True) }} flex flex-col gap-6 sm:flex-row sm:items-center sm:gap-8">
+        <div class="relative grid size-[8.5rem] shrink-0 place-items-center rounded-full"
+             style="background: conic-gradient(var(--accent) {{ ring_pct * 3.6 }}deg, var(--surface-sunken) 0deg)"
+             role="img" aria-label="Overall score {{ scorecard.overall }} out of {{ scorecard.scoredMax }}">
+          <div class="grid size-[6.6rem] place-items-center rounded-full bg-[var(--surface-solid)] text-center">
+            <div class="flex flex-col items-center leading-none">
+              <span class="text-[2rem] font-semibold tracking-[-0.04em] text-primary">{{ ring_pct|round|int }}</span>
+              <span class="mt-1 text-[0.7rem] font-medium uppercase tracking-[0.14em] text-tertiary">{{ scorecard.overall }}/{{ scorecard.scoredMax }}</span>
+            </div>
+          </div>
+        </div>
+        <div class="flex min-w-0 flex-1 flex-col gap-4">
+          <div class="flex flex-col gap-1">
+            <p class="{{ eyebrow_cls() }}">Overall</p>
+            <p class="text-[0.95rem] leading-relaxed text-secondary">
+              {{ scorecard.overall }} of {{ scorecard.scoredMax }} available marks{% if scorecard.unavailableCriteria %}{{ ' — ' }}{{ scorecard.unavailableCriteria|length|pluralise('criterion', 'criteria') }} could not be assessed and are excluded.{% else %}.{% endif %}
+            </p>
+          </div>
+          <dl class="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <div class="flex flex-col gap-1.5">
+              <span class="text-[0.72rem] font-medium uppercase tracking-[0.14em] text-tertiary">Submissions</span>
+              <span class="text-[1.6rem] font-semibold leading-none tracking-[-0.03em] text-primary">{{ scorecard.engagement.userTurns }}</span>
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <span class="text-[0.72rem] font-medium uppercase tracking-[0.14em] text-tertiary">Words</span>
+              <span class="text-[1.6rem] font-semibold leading-none tracking-[-0.03em] text-primary">{{ scorecard.engagement.userWords }}</span>
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <span class="text-[0.72rem] font-medium uppercase tracking-[0.14em] text-tertiary">Speaking</span>
+              <span class="text-[1.6rem] font-semibold leading-none tracking-[-0.03em] text-primary">{{ scorecard.engagement.speakingSeconds|duration_words }}</span>
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <span class="text-[0.72rem] font-medium uppercase tracking-[0.14em] text-tertiary">Issues covered</span>
+              <span class="text-[1.6rem] font-semibold leading-none tracking-[-0.03em] text-primary">{{ scorecard.engagement.coveredIssues|length }}/{{ scorecard.engagement.totalIssues }}</span>
+            </div>
+          </dl>
+        </div>
+      </div>
+    </div>
+
+    {# Methodology #}
+    <div class="reveal" data-reveal data-variant="up">
+      <div class="{{ card_cls() }} flex flex-col gap-3">
+        <p class="{{ eyebrow_cls() }}">How this score was calculated</p>
+        <p class="text-[0.875rem] leading-relaxed text-secondary">{{ scorecard.methodology }}</p>
+        {% if scorecard.unavailableCriteria %}
+        <ul class="flex flex-col gap-2 pt-1">
+          {% for c in scorecard.unavailableCriteria %}
+          <li class="flex gap-2.5 text-[0.83rem] leading-relaxed text-secondary">
+            {{ icon('close', 'mt-0.5 size-4 shrink-0 text-tertiary') }}
+            <span><strong class="font-semibold text-primary">{{ c.label }}</strong> — {{ c.reason }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+      </div>
+    </div>
+
+    {# Criteria #}
+    <section aria-labelledby="criteria-heading" class="reveal flex flex-col gap-4" data-reveal data-variant="up">
+      <h2 id="criteria-heading" class="text-[1.15rem] font-semibold tracking-[-0.025em] text-primary">Criterion by criterion</h2>
+      <ul class="flex flex-col gap-3">
+        {% for c in scorecard.criteria %}
+        {% set unassessed = c.score is none %}
+        {% set cpct = (c.score / c.max * 100) if (c.max and c.max > 0 and c.score is not none) else 0 %}
+        <li>
+          <div class="{{ card_cls() }} flex flex-col gap-3">
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+              <span class="text-[0.95rem] font-medium text-primary">{{ c.label }}</span>
+              <span class="inline-flex items-center gap-2">
+                {% if unassessed %}
+                <span class="{{ badge_cls('neutral') }}">Not assessed</span>
+                {% else %}
+                <span class="text-[0.95rem] font-semibold tabular-nums text-primary">{{ c.score }}</span>
+                <span class="text-[0.8rem] text-tertiary">/ {{ c.max }}</span>
+                {% endif %}
+              </span>
+            </div>
+            {% if not unassessed %}
+            <div class="flex flex-col gap-1.5">
+              <div class="h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-sunken)]" role="progressbar"
+                   aria-valuenow="{{ cpct|round|int }}" aria-valuemin="0" aria-valuemax="100">
+                <div class="h-full rounded-full bg-[var(--accent)] transition-[width] duration-700 ease-[var(--ease-out-soft)]"
+                     style="width: {{ cpct }}%"></div>
+              </div>
+            </div>
+            {% endif %}
+            <p class="text-[0.85rem] leading-relaxed text-secondary">{{ c.comment }}</p>
+            {% if c.evidence %}
+            <ul class="flex flex-col gap-2">
+              {% for e in c.evidence %}
+              <li class="rounded-lg border border-hairline bg-[var(--surface-sunken)] px-3 py-2 text-[0.8rem] italic leading-relaxed text-secondary">“{{ e.quote }}”</li>
+              {% endfor %}
+            </ul>
+            {% endif %}
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% if not assessed %}
+      <div class="{{ notice_cls('caution') }}" role="note">
+        <div class="flex flex-col gap-1">
+          <span class="text-pretty opacity-90">None of the criteria could be assessed from this session&rsquo;s transcript. The overall figure above reflects that, and no score is invented to fill the gap.</span>
+        </div>
+      </div>
+      {% endif %}
+    </section>
+
+    {# Strongest / weakest #}
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div class="reveal h-full" data-reveal data-variant="up">
+        <div class="{{ card_cls(extra='flex h-full flex-col gap-3') }}">
+          <span class="inline-flex items-center gap-2 text-tertiary">
+            {{ icon('check', 'size-4 text-[var(--accent)]') }}
+            <span class="{{ eyebrow_cls() }}">Strongest argument</span>
+          </span>
+          {% if scorecard.strongestArgument %}
+          <p class="text-[0.9rem] italic leading-relaxed text-primary">“{{ scorecard.strongestArgument.quote }}”</p>
+          <p class="text-[0.83rem] leading-relaxed text-secondary">{{ scorecard.strongestArgument.reason }}</p>
+          {% else %}
+          <p class="text-[0.85rem] text-tertiary">None identified in this session.</p>
+          {% endif %}
+        </div>
+      </div>
+      <div class="reveal h-full" data-reveal data-variant="up" style="transition-delay: 80ms">
+        <div class="{{ card_cls(extra='flex h-full flex-col gap-3') }}">
+          <span class="inline-flex items-center gap-2 text-tertiary">
+            {{ icon('close', 'size-4') }}
+            <span class="{{ eyebrow_cls() }}">Weakest argument</span>
+          </span>
+          {% if scorecard.weakestArgument %}
+          <p class="text-[0.9rem] italic leading-relaxed text-primary">“{{ scorecard.weakestArgument.quote }}”</p>
+          <p class="text-[0.83rem] leading-relaxed text-secondary">{{ scorecard.weakestArgument.reason }}</p>
+          {% else %}
+          <p class="text-[0.85rem] text-tertiary">None identified in this session.</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    {# Missed issues #}
+    <section aria-labelledby="missed-heading" class="reveal flex flex-col gap-3" data-reveal data-variant="up">
+      <h2 id="missed-heading" class="text-[1.15rem] font-semibold tracking-[-0.025em] text-primary">Issues you did not reach</h2>
+      {% if scorecard.missedIssues %}
+      <ul class="flex flex-col gap-3">
+        {% for m in scorecard.missedIssues %}
+        <li>
+          <div class="{{ card_cls() }} flex flex-col gap-2">
+            <p class="text-[0.9rem] leading-relaxed text-primary">{{ m.text }}</p>
+            <p class="text-[0.83rem] leading-relaxed text-secondary">{{ m.note }}</p>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="text-[0.875rem] text-secondary">Every issue before the court was addressed at least in passing. Well covered.</p>
+      {% endif %}
+    </section>
+
+    {# Incorrect references #}
+    {% if scorecard.incorrectReferences %}
+    <section aria-labelledby="incorrect-heading" class="reveal flex flex-col gap-3" data-reveal data-variant="up">
+      <h2 id="incorrect-heading" class="text-[1.15rem] font-semibold tracking-[-0.025em] text-primary">References to check</h2>
+      <div class="{{ notice_cls('caution') }}" role="note">
+        <span class="mt-0.5 shrink-0">{{ icon('shield', 'size-4') }}</span>
+        <div class="flex flex-col gap-1">
+          <span class="text-pretty opacity-90">These are flagged only where a provision or authority could not be verified against the case material. Always confirm the primary source before relying on it.</span>
+        </div>
+      </div>
+      <ul class="flex flex-col gap-3">
+        {% for r in scorecard.incorrectReferences %}
+        <li>
+          <div class="{{ card_cls() }} flex flex-col gap-2">
+            <p class="text-[0.88rem] italic leading-relaxed text-primary">“{{ r.claim }}”</p>
+            <p class="text-[0.83rem] leading-relaxed text-secondary">{{ r.note }}</p>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+
+    {# Improvements and counterarguments #}
+    <div class="grid gap-4 lg:grid-cols-2">
+      <div class="reveal h-full" data-reveal data-variant="up">
+        <div class="{{ card_cls(extra='flex h-full flex-col gap-3') }}">
+          <span class="inline-flex items-center gap-2 text-tertiary">
+            {{ icon('chart', 'size-4') }}
+            <span class="{{ eyebrow_cls() }}">Suggested improvements</span>
+          </span>
+          {% if scorecard.improvements %}
+          <ul class="flex flex-col gap-2.5">
+            {% for item in scorecard.improvements %}
+            <li class="flex gap-2.5 text-[0.86rem] leading-relaxed text-secondary">
+              {{ icon('arrow-right', 'mt-0.5 size-4 shrink-0 text-[var(--hairline-strong)]') }}
+              {{ item }}
+            </li>
+            {% endfor %}
+          </ul>
+          {% else %}
+          <p class="text-[0.85rem] text-tertiary">No specific improvements were identified.</p>
+          {% endif %}
+        </div>
+      </div>
+      <div class="reveal h-full" data-reveal data-variant="up" style="transition-delay: 80ms">
+        <div class="{{ card_cls(extra='flex h-full flex-col gap-3') }}">
+          <span class="inline-flex items-center gap-2 text-tertiary">
+            {{ icon('scales', 'size-4') }}
+            <span class="{{ eyebrow_cls() }}">Counterarguments to prepare</span>
+          </span>
+          {% if scorecard.suggestedCounterarguments %}
+          <ul class="flex flex-col gap-2.5">
+            {% for item in scorecard.suggestedCounterarguments %}
+            <li class="flex gap-2.5 text-[0.86rem] leading-relaxed text-secondary">
+              {{ icon('user', 'mt-0.5 size-4 shrink-0 text-[var(--hairline-strong)]') }}
+              {{ item }}
+            </li>
+            {% endfor %}
+          </ul>
+          {% else %}
+          <p class="text-[0.85rem] text-tertiary">No counterarguments were suggested.</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    {# Stronger argument example #}
+    {% if scorecard.strongerArgumentExample %}
+    <div class="reveal" data-reveal data-variant="up">
+      <div class="{{ card_cls() }} flex flex-col gap-3">
+        <span class="inline-flex items-center gap-2 text-tertiary">
+          {{ icon('gavel', 'size-4') }}
+          <span class="{{ eyebrow_cls() }}">Example of a stronger argument</span>
+        </span>
+        <p class="text-[0.8rem] font-medium uppercase tracking-[0.12em] text-tertiary">{{ scorecard.strongerArgumentExample.issueText }}</p>
+        <p class="text-[0.92rem] leading-relaxed text-primary">{{ scorecard.strongerArgumentExample.text }}</p>
+      </div>
+    </div>
+    {% endif %}
+
+    {# Presentation #}
+    {% if scorecard.presentation %}
+    <div class="reveal" data-reveal data-variant="up">
+      <div class="{{ card_cls() }} flex flex-col gap-3">
+        <span class="inline-flex items-center gap-2 text-tertiary">
+          {{ icon('transcript', 'size-4') }}
+          <span class="{{ eyebrow_cls() }}">Presentation (observable measures only)</span>
+        </span>
+        <dl class="grid grid-cols-2 gap-4 sm:grid-cols-4">
+          <div class="flex flex-col gap-1.5">
+            <span class="text-[0.72rem] font-medium uppercase tracking-[0.14em] text-tertiary">Pace</span>
+            <span class="text-[1.6rem] font-semibold leading-none tracking-[-0.03em] text-primary">{{ '—' if scorecard.presentation.paceWpm is none else scorecard.presentation.paceWpm }}</span>
+            <span class="text-[0.78rem] text-tertiary">{{ 'Not measured' if scorecard.presentation.paceWpm is none else 'words per minute' }}</span>
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <span class="text-[0.72rem] font-medium uppercase tracking-[0.14em] text-tertiary">Speaking time</span>
+            <span class="text-[1.6rem] font-semibold leading-none tracking-[-0.03em] text-primary">{{ scorecard.presentation.speakingSeconds|duration_words }}</span>
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <span class="text-[0.72rem] font-medium uppercase tracking-[0.14em] text-tertiary">Longest pause</span>
+            <span class="text-[1.6rem] font-semibold leading-none tracking-[-0.03em] text-primary">{{ '—' if scorecard.presentation.longestPauseSeconds is none else scorecard.presentation.longestPauseSeconds|clock }}</span>
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <span class="text-[0.72rem] font-medium uppercase tracking-[0.14em] text-tertiary">Looking away</span>
+            <span class="text-[1.6rem] font-semibold leading-none tracking-[-0.03em] text-primary">{% if scorecard.presentation.cameraFacingRatio is none %}—{% else %}{{ ((1 - scorecard.presentation.cameraFacingRatio) * 100)|round|int }}%{% endif %}</span>
+            <span class="text-[0.78rem] text-tertiary">{% if scorecard.presentation.cameraFacingRatio is none %}Not measured{% else %}from {{ scorecard.presentation.cameraSamples }} samples{% endif %}</span>
+          </div>
+        </dl>
+        {% if scorecard.presentation.fillerWords %}
+        <p class="text-[0.83rem] leading-relaxed text-secondary">
+          Filler words counted: {% for f in scorecard.presentation.fillerWords %}{{ f.word }} ({{ f.count }}){% if not loop.last %}, {% endif %}{% endfor %}.
+        </p>
+        {% endif %}
+        <p class="text-[0.78rem] leading-relaxed text-tertiary">
+          These are measurable properties of your speech only. Benchroom does not infer
+          personality, honesty, emotion or competence from your voice or appearance.
+        </p>
+      </div>
+    </div>
+    {% endif %}
+
+    {# Actions #}
+    <div class="reveal" data-reveal data-variant="scale">
+      <div class="{{ card_cls(strong=True) }} flex flex-col gap-4">
+        <div class="flex flex-wrap items-center gap-3">
+          <a href="{{ practice_href }}" class="{{ btn('primary', 'lg') }}">
+            {{ icon('gavel', 'size-[18px]') }}
+            Practice Again
+          </a>
+          <a href="{{ case_href }}" class="{{ btn('secondary', 'lg') }}">Review Case</a>
+          <button type="button" data-download-scorecard class="{{ btn('secondary', 'lg') }}">
+            {{ icon('download', 'size-[18px]') }}
+            Download Scorecard
+          </button>
+          <a href="/dashboard" class="{{ btn('ghost', 'lg') }}">View Dashboard</a>
+        </div>
+        {% if not signed_in %}
+        <div class="{{ notice_cls('neutral') }}" role="note">
+          <div class="flex flex-col gap-1">
+            <span class="text-pretty opacity-90">
+              This was a guest session, so the scorecard lives only in this browser tab.
+              <a href="/signin?next={{ practice_href|urlencode }}" class="font-medium underline decoration-[var(--hairline-strong)] underline-offset-4">Create an account</a>
+              to keep your transcript and history.
+            </span>
+          </div>
+        </div>
+        {% endif %}
+        <button type="button" data-transcript-open class="{{ btn('quiet', 'sm', 'self-start') }}">
+          {{ icon('transcript', 'size-4') }}
+          View session transcript
+        </button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+{# Transcript modal #}
+<div data-transcript-modal hidden class="fixed inset-0 z-50 flex items-end justify-center p-3 sm:items-center sm:p-6">
+  <div class="absolute inset-0 animate-fade bg-[color-mix(in_oklab,var(--surface-page)_62%,#000)] backdrop-blur-md" data-transcript-close aria-hidden="true"></div>
+  <div role="dialog" aria-modal="true" aria-label="Session transcript"
+       class="glass-strong sheen relative w-full max-w-3xl animate-rise overflow-hidden rounded-2xl">
+    <div class="flex flex-col gap-1.5 border-b border-hairline px-5 py-4 sm:px-6">
+      <h2 class="text-[1.05rem] font-semibold tracking-[-0.02em] text-primary">Session transcript</h2>
+      <p class="text-[0.82rem] leading-relaxed text-secondary">{{ transcript|length|pluralise('turn') }} as recorded during this session.</p>
+    </div>
+    <div class="max-h-[60vh] overflow-y-auto px-5 py-4 sm:px-6">
+      {% if transcript|length == 0 %}
+      <p class="text-[0.875rem] text-secondary">This session has no transcript.</p>
+      {% else %}
+      <ol class="flex flex-col gap-4">
+        {% for turn in transcript %}
+        <li class="flex flex-col gap-1.5">
+          <div class="flex items-center gap-2">
+            <span class="text-[0.72rem] font-semibold uppercase tracking-[0.12em] text-tertiary">{{ turn.speakerLabel }}</span>
+            {% if turn.mode == 'voice' %}<span class="text-[0.7rem] text-tertiary">· spoken</span>{% endif %}
+          </div>
+          <p class="text-[0.875rem] leading-relaxed text-secondary">{{ turn.text }}</p>
+          {% if turn.citations %}
+          <div class="flex flex-wrap gap-1.5">
+            {% for c in turn.citations %}
+            <a href="{{ c.url }}" target="_blank" rel="noopener noreferrer"
+               class="inline-flex items-center gap-1 rounded-full border border-hairline px-2 py-0.5 text-[0.68rem] text-tertiary transition-colors hover:text-secondary">
+              {{ icon('doc', 'size-3') }}
+              {{ c.label }}
+            </a>
+            {% endfor %}
+          </div>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ol>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<script type="application/json" id="scorecard-data">{{ {'scorecard': scorecard, 'transcript': transcript, 'meta': meta, 'disclaimer': SCORECARD_DISCLAIMER}|tojson }}</script>
+{% endblock %}
+
+{% block scripts %}<script src="/static/results.js" defer></script>{% endblock %}

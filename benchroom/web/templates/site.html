@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+
+{# Shell for every browsing surface. The courtroom has its own layout. #}
+{% block body %}
+<div class="flex min-h-dvh flex-col">
+  {% include "partials/scroll_progress.html" %}
+  {% include "partials/header.html" %}
+  <main id="main" class="flex-1">
+    {% block content %}{% endblock %}
+  </main>
+  {% include "partials/footer.html" %}
+</div>
+{% endblock %}

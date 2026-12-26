@@ -1,0 +1,182 @@
+{% extends "site.html" %}
+{% from "partials/ui.html" import btn, badge_cls, notice_cls, card_cls, eyebrow_cls, field_cls %}
+
+{# Ported from `src/components/live/LiveLobby.tsx`.
+   The static markup (motions, controls, empty states) is rendered here; the
+   open-room list and the case library are filled in by `live.js`. #}
+
+{% block title %}Live 1v1 — Benchroom{% endblock %}
+{% block description %}Argue a moot against another person, live. Two counsel, one bench — take a seat, pick a side, and argue any motion or a case from the library.{% endblock %}
+
+{% set motions = [
+  {'title': 'This House believes capital punishment has no place in a constitutional democracy', 'blurb': 'Death penalty · Articles 14, 19 and 21'},
+  {'title': 'Freedom of speech must yield to the reputation of public officials', 'blurb': 'Defamation · Article 19(2)'},
+  {'title': 'Judicial review of the basic structure is anti-democratic and should end', 'blurb': 'Constitutional law · Kesavananda'},
+  {'title': 'Predictive policing by private algorithms is unconstitutional', 'blurb': 'Privacy · Puttaswamy'},
+  {'title': 'Reservation in private employment is necessary for substantive equality', 'blurb': 'Equality · Articles 15 and 16'},
+  {'title': 'Sedition has no place on the statute book', 'blurb': 'Criminal law · Speech and dissent'}
+] %}
+
+{% set seg_base = 'rounded-full px-3 py-1.5 text-[0.78rem] font-medium transition-colors duration-200' %}
+{% set seg_active = seg_base ~ ' bg-[var(--surface-solid)] text-primary shadow-[var(--shadow-ambient)]' %}
+{% set seg_idle = seg_base ~ ' text-tertiary hover:text-secondary' %}
+
+{% block content %}
+<div class="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6 sm:py-14" data-lobby>
+  <header class="reveal flex flex-col gap-3" data-reveal data-variant="up">
+    <p class="{{ eyebrow_cls() }}">Live 1v1</p>
+    <h1 class="text-balance text-[2rem] font-semibold leading-[1.1] tracking-[-0.035em] text-primary sm:text-[2.4rem]">
+      Argue a moot against another person, live
+    </h1>
+    <p class="max-w-2xl text-pretty text-[0.95rem] leading-relaxed text-secondary">
+      Two counsel, one bench. Take a seat, pick a side, and argue any motion or a case from the
+      library — or write your own. Camera, voice and text all run in the same room, and the
+      bench delivers the ruling at the end.
+    </p>
+  </header>
+
+  <div class="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+    {# Start a moot ------------------------------------------------- #}
+    <div class="reveal" data-reveal data-variant="up" style="transition-delay: 90ms">
+      <div class="{{ card_cls(extra='flex flex-col gap-6') }}">
+        <div class="flex flex-col gap-3">
+          <div class="flex flex-col gap-3">
+            <p class="{{ eyebrow_cls() }}">Start</p>
+            <h2 class="max-w-2xl text-balance text-[1.6rem] font-semibold leading-[1.15] text-primary sm:text-[2rem]">Open a moot and take a seat</h2>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-2">
+          <label for="live-name" class="flex items-baseline justify-between gap-3 text-[0.82rem] font-medium text-primary"><span>Your name</span></label>
+          <input id="live-name" name="live-name" type="text" autocomplete="name" maxlength="60" placeholder="e.g. A. Menon" class="{{ field_cls() }}" />
+        </div>
+
+        <div class="flex flex-col gap-2">
+          <span class="text-[0.82rem] font-medium text-primary">Your side</span>
+          <div role="radiogroup" aria-label="Your side" class="inline-flex flex-wrap gap-0.5 rounded-full border border-hairline bg-[var(--surface-glass-subtle)] p-0.5 backdrop-blur-xl" data-lobby-side>
+            <button type="button" role="radio" aria-checked="true" data-side-value="petitioner"
+                    data-active-class="{{ seg_active }}" data-idle-class="{{ seg_idle }}" class="{{ seg_active }}">Petitioner</button>
+            <button type="button" role="radio" aria-checked="false" data-side-value="respondent"
+                    data-active-class="{{ seg_active }}" data-idle-class="{{ seg_idle }}" class="{{ seg_idle }}">Respondent</button>
+          </div>
+          <p class="text-[0.78rem] leading-relaxed text-tertiary">You argue this side; your opponent takes the other.</p>
+        </div>
+
+        <div class="flex flex-col gap-3">
+          <div role="radiogroup" aria-label="Topic source" class="inline-flex flex-wrap gap-0.5 rounded-full border border-hairline bg-[var(--surface-glass-subtle)] p-0.5 backdrop-blur-xl" data-lobby-tab>
+            <button type="button" role="radio" aria-checked="true" data-tab-value="motions"
+                    data-active-class="{{ seg_active }}" data-idle-class="{{ seg_idle }}" class="{{ seg_active }}">Motions</button>
+            <button type="button" role="radio" aria-checked="false" data-tab-value="cases"
+                    data-active-class="{{ seg_active }}" data-idle-class="{{ seg_idle }}" class="{{ seg_idle }}">Case library</button>
+            <button type="button" role="radio" aria-checked="false" data-tab-value="custom"
+                    data-active-class="{{ seg_active }}" data-idle-class="{{ seg_idle }}" class="{{ seg_idle }}">Write your own</button>
+          </div>
+
+          <div data-lobby-panel="motions" class="flex flex-col gap-2">
+            {% for motion in motions %}
+            <button type="button" data-motion-index="{{ loop.index0 }}" aria-pressed="{{ 'true' if loop.first else 'false' }}"
+                    data-active-class="flex flex-col gap-0.5 rounded-xl border px-4 py-3 text-left transition-colors duration-200 border-[color-mix(in_oklab,var(--accent)_52%,transparent)] bg-[var(--accent-soft)]"
+                    data-idle-class="flex flex-col gap-0.5 rounded-xl border px-4 py-3 text-left transition-colors duration-200 border-hairline bg-[var(--surface-glass-subtle)] hover:border-hairline-strong"
+                    class="flex flex-col gap-0.5 rounded-xl border px-4 py-3 text-left transition-colors duration-200 {% if loop.first %}border-[color-mix(in_oklab,var(--accent)_52%,transparent)] bg-[var(--accent-soft)]{% else %}border-hairline bg-[var(--surface-glass-subtle)] hover:border-hairline-strong{% endif %}">
+              <span class="text-[0.85rem] font-medium leading-snug text-primary">{{ motion.title }}</span>
+              <span class="text-[0.74rem] text-tertiary">{{ motion.blurb }}</span>
+            </button>
+            {% endfor %}
+          </div>
+
+          <div data-lobby-panel="cases" hidden class="flex flex-col gap-2">
+            <input type="search" data-lobby-case-search value="" autocomplete="off" placeholder="Search the case library" aria-label="Search cases" class="{{ field_cls() }}" />
+            <div class="max-h-64 overflow-y-auto rounded-xl border border-hairline" data-lobby-case-list>
+              <p class="px-4 py-3 text-[0.82rem] text-tertiary">Loading cases…</p>
+            </div>
+          </div>
+
+          <div data-lobby-panel="custom" hidden class="flex flex-col gap-2">
+            <label for="live-custom" class="flex items-baseline justify-between gap-3 text-[0.82rem] font-medium text-primary"><span>Your statement</span></label>
+            <textarea id="live-custom" rows="3" maxlength="600" placeholder="Frame the proposition both sides will argue, e.g. 'This House would abolish the death penalty.'" class="{{ field_cls('resize-y leading-relaxed') }}"></textarea>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-2">
+          <span class="text-[0.82rem] font-medium text-primary">Who can see it</span>
+          <div role="radiogroup" aria-label="Visibility" class="inline-flex flex-wrap gap-0.5 rounded-full border border-hairline bg-[var(--surface-glass-subtle)] p-0.5 backdrop-blur-xl" data-lobby-visibility>
+            <button type="button" role="radio" aria-checked="true" data-visibility-value="public"
+                    data-active-class="{{ seg_active }}" data-idle-class="{{ seg_idle }}" class="{{ seg_active }}">Public lobby</button>
+            <button type="button" role="radio" aria-checked="false" data-visibility-value="private"
+                    data-active-class="{{ seg_active }}" data-idle-class="{{ seg_idle }}" class="{{ seg_idle }}">Invite only</button>
+          </div>
+        </div>
+
+        <div data-lobby-error hidden class="{{ notice_cls('critical') }}" role="note">
+          <div class="flex flex-col gap-1"><span class="text-pretty opacity-90" data-lobby-error-text></span></div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <button type="button" data-lobby-create class="{{ btn('primary', 'lg') }}" data-idle="Open the courtroom" data-busy="Opening…">
+            {{ icon('gavel', 'size-4') }}
+            <span data-lobby-create-label>Open the courtroom</span>
+          </button>
+          <span class="text-[0.78rem] text-tertiary" data-lobby-visibility-hint>Anyone in the lobby can take the other seat.</span>
+        </div>
+      </div>
+    </div>
+
+    {# Open rooms / invite ------------------------------------------- #}
+    <div class="flex flex-col gap-6">
+      <div class="reveal" data-reveal data-variant="up" style="transition-delay: 160ms">
+        <div class="{{ card_cls(extra='flex flex-col gap-4') }}">
+          <div class="flex flex-col gap-3">
+            <div class="flex flex-col gap-3">
+              <p class="{{ eyebrow_cls() }}">Join</p>
+              <h2 class="max-w-2xl text-balance text-[1.6rem] font-semibold leading-[1.15] text-primary sm:text-[2rem]">Open moots</h2>
+            </div>
+          </div>
+
+          <p class="text-[0.82rem] text-tertiary" data-lobby-rooms-loading>Looking for open seats…</p>
+
+          <div data-lobby-rooms-empty hidden>
+            <div class="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-hairline px-6 py-12 text-center">
+              <div class="text-tertiary">{{ icon('gavel', 'size-6') }}</div>
+              <h3 class="text-[1rem] font-semibold text-primary">No one is waiting</h3>
+              <p class="max-w-md text-[0.875rem] leading-relaxed text-secondary">Open a moot on the left and it will appear here for others to join.</p>
+            </div>
+          </div>
+
+          <ul class="flex flex-col gap-2.5" data-lobby-rooms hidden></ul>
+        </div>
+      </div>
+
+      <div class="reveal" data-reveal data-variant="up" style="transition-delay: 240ms">
+        <div class="{{ card_cls(extra='flex flex-col gap-4') }}">
+          <div class="flex flex-col gap-3">
+            <div class="flex flex-col gap-3">
+              <p class="{{ eyebrow_cls() }}">Invite</p>
+              <h2 class="max-w-2xl text-balance text-[1.6rem] font-semibold leading-[1.15] text-primary sm:text-[2rem]">Have a room code?</h2>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-2">
+            <label for="live-code" class="flex items-baseline justify-between gap-3 text-[0.82rem] font-medium text-primary"><span>Room code</span></label>
+            <input id="live-code" name="live-code" type="text" maxlength="8" placeholder="e.g. XK4P2A" class="{{ field_cls('tracking-[0.2em]') }}" />
+          </div>
+
+          <button type="button" data-lobby-code-join class="{{ btn('secondary', 'md') }}">
+            {{ icon('sparkle', 'size-4') }}
+            Take the open seat
+          </button>
+
+          <p class="text-[0.75rem] leading-relaxed text-tertiary">
+            The bench is AI in every moot. Both counsel argue opposite sides; the bench opens the
+            session, presses points when asked, and delivers the ruling.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script type="application/json" id="lobby-config">{{ {'pollMs': 4000}|tojson }}</script>
+<script src="/static/live.js" defer></script>
+{% endblock %}

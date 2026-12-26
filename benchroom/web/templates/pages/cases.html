@@ -1,0 +1,196 @@
+{% extends "site.html" %}
+{% from "partials/ui.html" import btn, badge_cls, card_cls, eyebrow_cls, field_cls %}
+
+{% block title %}Case Library · Benchroom{% endblock %}
+{% block description %}Browse landmark Supreme Court of India judgments by area of law, difficulty and year, and practise any case against an AI courtroom opponent.{% endblock %}
+
+{% block content %}
+
+{# Facet counts are computed once over the whole library, as the API did. #}
+{% set cat_counts = {} %}
+{% for c in cases %}{% for cat in c.categories %}{% set _ = cat_counts.update({ cat: cat_counts.get(cat, 0) + 1 }) %}{% endfor %}{% endfor %}
+{% set diff_counts = {} %}
+{% for c in cases %}{% set _ = diff_counts.update({ c.difficulty: diff_counts.get(c.difficulty, 0) + 1 }) %}{% endfor %}
+
+<div class="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
+  <div class="reveal flex flex-col gap-3" data-reveal data-variant="up">
+    <p class="{{ eyebrow_cls() }}">Case Library</p>
+    <h1 class="text-balance text-[2rem] font-semibold leading-[1.1] tracking-[-0.035em] text-primary sm:text-[2.5rem]">
+      Landmark Indian judgments
+    </h1>
+    <p class="max-w-2xl text-pretty text-[0.95rem] leading-relaxed text-secondary">
+      Practice against the cases that shaped Indian law. Every entry is transcribed from
+      sources that were retrieved and checked, and lists them on its own page.
+    </p>
+  </div>
+
+  {# Controls ------------------------------------------------------- #}
+  <div class="reveal" data-reveal data-variant="up" style="transition-delay: 90ms">
+    <div class="{{ card_cls(extra='mt-8 flex flex-col gap-5') }}" data-library>
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div class="relative flex-1">
+          {{ icon('search', 'pointer-events-none absolute left-3.5 top-1/2 size-[17px] -translate-y-1/2 text-tertiary') }}
+          <input type="search" data-library-search value="" autocomplete="off"
+                 placeholder="Search by case, citation, provision or issue" aria-label="Search cases"
+                 class="{{ field_cls('pl-10') }}" />
+        </div>
+        <div class="sm:w-52">
+          <select data-library-sort aria-label="Sort cases" class="{{ field_cls('appearance-none pr-9') }}">
+            <option value="relevance">Most relevant</option>
+            <option value="year-desc">Newest first</option>
+            <option value="year-asc">Oldest first</option>
+            <option value="title">Title A–Z</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-3">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="mr-1 text-[0.72rem] font-semibold uppercase tracking-[0.13em] text-tertiary">Area</span>
+          {% for category in CASE_CATEGORIES %}
+          <button type="button" data-library-category="{{ category }}" aria-pressed="false"
+                  data-active-class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[0.78rem] font-medium transition-colors duration-200 border-[color-mix(in_oklab,var(--accent)_45%,transparent)] bg-[var(--accent-soft)] text-primary"
+                  data-idle-class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[0.78rem] font-medium transition-colors duration-200 border-hairline text-secondary hover:border-hairline-strong hover:text-primary"
+                  class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[0.78rem] font-medium transition-colors duration-200 border-hairline text-secondary hover:border-hairline-strong hover:text-primary">
+            {{ category }}
+            <span class="text-[0.7rem] tabular-nums text-tertiary">{{ cat_counts.get(category, 0) }}</span>
+          </button>
+          {% endfor %}
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="mr-1 text-[0.72rem] font-semibold uppercase tracking-[0.13em] text-tertiary">Level</span>
+          {% for difficulty in DIFFICULTIES %}
+          <button type="button" data-library-difficulty="{{ difficulty }}" aria-pressed="false"
+                  data-active-class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[0.78rem] font-medium transition-colors duration-200 border-[color-mix(in_oklab,var(--accent)_45%,transparent)] bg-[var(--accent-soft)] text-primary"
+                  data-idle-class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[0.78rem] font-medium transition-colors duration-200 border-hairline text-secondary hover:border-hairline-strong hover:text-primary"
+                  class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[0.78rem] font-medium transition-colors duration-200 border-hairline text-secondary hover:border-hairline-strong hover:text-primary">
+            {{ difficulty }}
+            <span class="text-[0.7rem] tabular-nums text-tertiary">{{ diff_counts.get(difficulty, 0) }}</span>
+          </button>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-4 border-t border-hairline pt-4 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex items-start justify-between gap-4">
+          <div class="flex flex-col gap-1">
+            <label for="bookmarked-only" class="text-[0.875rem] font-medium text-primary">Bookmarked only</label>
+            <p class="max-w-md text-[0.8rem] leading-relaxed text-tertiary">
+              {% if user %}Show only the cases you have saved.{% else %}Sign in to save cases and filter by them.{% endif %}
+            </p>
+          </div>
+          <button id="bookmarked-only" type="button" data-library-saved role="switch" aria-checked="false"
+                  aria-label="Bookmarked only"{% if not user %} disabled{% endif %}
+                  data-active-class="relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-300 ease-[var(--ease-out-soft)] disabled:opacity-50 border-transparent bg-[var(--accent)]"
+                  data-idle-class="relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-300 ease-[var(--ease-out-soft)] disabled:opacity-50 border-hairline bg-[var(--surface-sunken)]"
+                  class="relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-300 ease-[var(--ease-out-soft)] disabled:opacity-50 border-hairline bg-[var(--surface-sunken)]">
+            <span data-library-saved-knob class="absolute size-4 rounded-full bg-white shadow-sm transition-transform duration-300 ease-[var(--ease-out-soft)] translate-x-[0.2rem]"></span>
+          </button>
+        </div>
+        <button type="button" data-library-clear hidden class="{{ btn('ghost', 'sm') }}">
+          {{ icon('close', 'size-4') }}
+          Clear filters
+        </button>
+      </div>
+    </div>
+  </div>
+
+  {# Result count --------------------------------------------------- #}
+  <div class="reveal mt-6 flex items-baseline justify-between gap-4" data-reveal data-variant="up">
+    <p class="text-[0.82rem] text-tertiary" aria-live="polite" data-library-count>{{ cases|length|pluralise('case') }}</p>
+  </div>
+
+  {# Results -------------------------------------------------------- #}
+  <div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-library-results>
+    {% for c in cases %}
+    {% set search_blob = (c.title ~ ' ' ~ c.shortTitle ~ ' ' ~ c.citation ~ ' ' ~ (c.year|string) ~ ' ' ~ c.primaryCategory ~ ' ' ~ (c.categories|join(' ')) ~ ' ' ~ c.summary ~ ' ' ~ (c.tags|join(' ')) ~ ' ' ~ (c.issues|map(attribute='text')|join(' ')) ~ ' ' ~ (c.provisions|map(attribute='label')|join(' ')) ~ ' ' ~ c.holding)|lower %}
+    <div class="reveal h-full" data-reveal data-variant="up" data-case-card
+         data-slug="{{ c.slug }}"
+         data-categories="{{ c.categories|join('|') }}"
+         data-difficulty="{{ c.difficulty }}"
+         data-year="{{ c.year }}"
+         data-title="{{ c.shortTitle|lower }}"
+         data-search="{{ search_blob }}"
+         style="transition-delay: {{ (loop.index0 % 3) * 80 }}ms">
+      <article class="{{ card_cls(extra='flex h-full flex-col gap-4 transition-transform duration-300') }}">
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="{{ badge_cls(extra='tabular-nums') }}">{{ c.year }}</span>
+            <span class="text-[0.72rem] font-medium uppercase tracking-[0.1em] text-tertiary">{{ c.primaryCategory }}</span>
+          </div>
+          <button type="button" data-bookmark-toggle data-slug="{{ c.slug }}" data-short-title="{{ c.shortTitle }}"
+                  aria-pressed="false" aria-label="Bookmark {{ c.shortTitle }}"
+                  title="{{ 'Bookmark this case' if user else 'Sign in to bookmark cases' }}"
+                  data-active-class="-mr-1.5 -mt-1 grid size-8 shrink-0 place-items-center rounded-full transition-colors duration-200 text-[var(--accent)]"
+                  data-idle-class="-mr-1.5 -mt-1 grid size-8 shrink-0 place-items-center rounded-full transition-colors duration-200 text-tertiary hover:bg-[var(--surface-sunken)] hover:text-secondary"
+                  class="-mr-1.5 -mt-1 grid size-8 shrink-0 place-items-center rounded-full transition-colors duration-200 text-tertiary hover:bg-[var(--surface-sunken)] hover:text-secondary">
+            <span data-bookmark-off>{{ icon('bookmark', 'size-[17px]') }}</span>
+            <span data-bookmark-on class="hidden">{{ icon('bookmark-filled', 'size-[17px]') }}</span>
+          </button>
+        </div>
+
+        <div class="flex flex-col gap-2">
+          <h3 class="text-[1.02rem] font-semibold leading-snug tracking-[-0.02em] text-primary">
+            <a href="/cases/{{ c.slug }}" class="transition-colors hover:text-[color-mix(in_oklab,var(--accent)_78%,var(--text-primary))]">{{ c.shortTitle }}</a>
+          </h3>
+          <p class="text-[0.75rem] text-tertiary">{{ c.citation }} · {{ c.court }}</p>
+          <p class="text-pretty text-[0.85rem] leading-relaxed text-secondary">{{ c.summary }}</p>
+        </div>
+
+        {% if c.issues|length %}
+        <div class="flex flex-col gap-1.5 rounded-xl bg-[var(--surface-sunken)] px-3.5 py-3">
+          <span class="text-[0.68rem] font-semibold uppercase tracking-[0.13em] text-tertiary">Key issues</span>
+          <ul class="flex flex-col gap-1">
+            {% for issue in c.issues[:2] %}
+            <li class="line-clamp-2 text-[0.8rem] leading-relaxed text-secondary">{{ issue.text }}</li>
+            {% endfor %}
+            {% if c.issues|length > 2 %}
+            <li class="text-[0.75rem] text-tertiary">+{{ c.issues|length - 2 }} more</li>
+            {% endif %}
+          </ul>
+        </div>
+        {% endif %}
+
+        <div class="mt-auto flex flex-wrap items-center justify-between gap-3 pt-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="{{ badge_cls(c.difficulty|tone) }}">{{ c.difficulty }}</span>
+            <span class="inline-flex items-center gap-1.5 text-[0.75rem] text-tertiary">
+              {{ icon('clock', 'size-3.5') }}
+              {{ (c.estimatedMinutes * 60)|duration_words }}
+            </span>
+            {% if c.verification.status == 'verified' %}
+            <span class="inline-flex items-center gap-1 text-[0.72rem] text-tertiary" title="Built from sources listed on the case page">
+              {{ icon('check', 'size-3.5 text-[var(--accent)]') }}
+              Source-checked
+            </span>
+            {% else %}
+            <span class="{{ badge_cls('caution') }}">Unverified</span>
+            {% endif %}
+          </div>
+          <a href="/cases/{{ c.slug }}" class="{{ btn('quiet', 'sm') }}">View Case</a>
+        </div>
+      </article>
+    </div>
+    {% endfor %}
+  </div>
+
+  {# Empty state ---------------------------------------------------- #}
+  <div class="mt-6 hidden" data-library-empty>
+    <div class="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-hairline px-6 py-12 text-center">
+      <h3 class="text-[1rem] font-semibold text-primary" data-library-empty-title>No cases match your filters</h3>
+      <p class="max-w-md text-[0.875rem] leading-relaxed text-secondary" data-library-empty-body>
+        Try a different search term, or clear the filters to see the whole library.
+      </p>
+      <div class="mt-1">
+        <button type="button" data-library-clear class="{{ btn('secondary', 'md') }}">Clear filters</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/cases.js" defer></script>
+{% endblock %}

@@ -1,0 +1,257 @@
+{% extends "site.html" %}
+{% from "partials/ui.html" import btn, badge_cls, notice_cls, card_cls, eyebrow_cls, field_cls %}
+
+{% block title %}Account and data — Benchroom{% endblock %}
+{% block description %}Manage your Benchroom account: profile, practice preferences, and control over your stored data.{% endblock %}
+
+{% block content %}
+<div class="mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 sm:py-14">
+
+  {# Header #}
+  <header class="reveal flex flex-col gap-2" data-reveal data-variant="up">
+    <p class="{{ eyebrow_cls() }}">Account</p>
+    <h1 class="text-balance text-[1.8rem] font-semibold leading-[1.14] tracking-[-0.035em] text-primary sm:text-[2.1rem]">Account and data</h1>
+    <p class="max-w-2xl text-[0.95rem] leading-relaxed text-secondary">
+      Your profile, the defaults your sessions start from, and the controls over everything
+      Benchroom stores for you.
+    </p>
+  </header>
+
+  <div class="reveal mt-10" data-reveal data-variant="up" style="transition-delay: 90ms">
+    <div class="flex flex-col gap-10">
+
+      {# Global error #}
+      <div data-account-error hidden class="{{ notice_cls('critical') }}" role="note">
+        <div class="flex flex-col gap-1"><span class="text-pretty opacity-90" data-account-error-text></span></div>
+      </div>
+
+      {# Profile #}
+      <section aria-label="Your profile" class="flex flex-col gap-5">
+        <div class="flex flex-col gap-3">
+          <div class="flex flex-col gap-3">
+            <h2 class="max-w-2xl text-balance text-[1.6rem] font-semibold leading-[1.15] text-primary sm:text-[2rem]">Your profile</h2>
+          </div>
+        </div>
+        <div class="{{ card_cls(extra='flex flex-col gap-5') }}">
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="grid size-11 place-items-center rounded-full bg-[var(--surface-sunken)] text-secondary">{{ icon('user', 'size-5') }}</span>
+            <div class="flex flex-col">
+              <span class="text-[0.95rem] font-medium text-primary">{{ user.name }}</span>
+              <span class="text-[0.8rem] text-tertiary">{{ user.email }}</span>
+            </div>
+            <div class="ml-auto flex flex-wrap items-center gap-2">
+              <span class="{{ badge_cls('accent' if user.provider == 'google' else 'neutral') }}">{{ 'Google account' if user.provider == 'google' else 'Email and password' }}</span>
+              <span class="{{ badge_cls('neutral') }}">Member since {{ user.createdAt|date }}</span>
+            </div>
+          </div>
+
+          <div class="h-px w-full bg-[var(--hairline)]"></div>
+
+          <form class="flex flex-col gap-4 sm:flex-row sm:items-end" data-account-name-form>
+            <div class="flex flex-1 flex-col gap-2">
+              <label for="display-name" class="flex items-baseline justify-between gap-3 text-[0.82rem] font-medium text-primary"><span>Display name</span></label>
+              <input id="display-name" type="text" autocomplete="name" value="{{ user.name }}" class="{{ field_cls() }}" data-account-name />
+            </div>
+            <button type="submit" class="{{ btn('secondary', 'md') }}" data-account-name-submit>Save name</button>
+          </form>
+          <div data-account-name-saved hidden class="{{ notice_cls('positive') }}" role="note">
+            <span class="mt-0.5 shrink-0">{{ icon('check', 'size-4') }}</span>
+            <div class="flex flex-col gap-1"><span class="text-pretty opacity-90">Your name has been updated.</span></div>
+          </div>
+
+          <div class="flex flex-col gap-2">
+            <label for="email-readonly" class="flex items-baseline justify-between gap-3 text-[0.82rem] font-medium text-primary"><span>Email address</span></label>
+            <input id="email-readonly" type="email" value="{{ user.email }}" readonly disabled class="{{ field_cls() }}" />
+            <p class="text-[0.78rem] leading-relaxed text-tertiary">Your email address cannot be changed here.</p>
+          </div>
+        </div>
+      </section>
+
+      {# Preferences #}
+      <section aria-label="Practice preferences" class="flex flex-col gap-5">
+        <div class="flex flex-col gap-3">
+          <div class="flex flex-col gap-3">
+            <h2 class="max-w-2xl text-balance text-[1.6rem] font-semibold leading-[1.15] text-primary sm:text-[2rem]">Practice preferences</h2>
+            <p class="max-w-2xl text-pretty text-[0.95rem] leading-relaxed text-secondary">These set the defaults every time you configure a new session.</p>
+          </div>
+        </div>
+        <div class="{{ card_cls(extra='flex flex-col gap-6') }}">
+
+          {# Default difficulty #}
+          <fieldset class="flex flex-col gap-3" data-pref-group="defaultDifficulty">
+            <legend class="flex flex-col gap-1"><span class="text-[0.82rem] font-medium text-primary">Default difficulty</span></legend>
+            <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              {% for option in DIFFICULTIES %}
+              {% set selected = user.preferences.defaultDifficulty == option %}
+              <label data-choice-card class="group flex cursor-pointer flex-col gap-1.5 rounded-xl border px-4 py-3.5 transition-[border-color,background-color,box-shadow] duration-200 {% if selected %}border-[color-mix(in_oklab,var(--accent)_52%,transparent)] bg-[var(--accent-soft)]{% else %}border-hairline bg-[var(--surface-glass-subtle)] hover:border-hairline-strong{% endif %}">
+                <span class="flex items-center gap-2.5">
+                  <span data-choice-dot class="grid size-4 place-items-center rounded-full border transition-colors duration-200 {% if selected %}border-[var(--accent)]{% else %}border-hairline-strong{% endif %}" aria-hidden="true">
+                    <span data-choice-fill class="size-2 rounded-full bg-[var(--accent)] {% if not selected %}hidden{% endif %}"></span>
+                  </span>
+                  <input type="radio" name="default-difficulty" value="{{ option }}" class="sr-only" {% if selected %}checked{% endif %} data-pref-radio data-pref-name="defaultDifficulty" data-pref-value="{{ option }}" />
+                  <span class="text-[0.875rem] font-medium text-primary">{{ option }}</span>
+                </span>
+              </label>
+              {% endfor %}
+            </div>
+          </fieldset>
+
+          {# Default mode #}
+          <fieldset class="flex flex-col gap-3" data-pref-group="defaultMode">
+            <legend class="flex flex-col gap-1"><span class="text-[0.82rem] font-medium text-primary">Default practice mode</span></legend>
+            <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              {% for key, label in MODE_LABELS.items() %}
+              {% set selected = user.preferences.defaultMode == key %}
+              <label data-choice-card class="group flex cursor-pointer flex-col gap-1.5 rounded-xl border px-4 py-3.5 transition-[border-color,background-color,box-shadow] duration-200 {% if selected %}border-[color-mix(in_oklab,var(--accent)_52%,transparent)] bg-[var(--accent-soft)]{% else %}border-hairline bg-[var(--surface-glass-subtle)] hover:border-hairline-strong{% endif %}">
+                <span class="flex items-center gap-2.5">
+                  <span data-choice-dot class="grid size-4 place-items-center rounded-full border transition-colors duration-200 {% if selected %}border-[var(--accent)]{% else %}border-hairline-strong{% endif %}" aria-hidden="true">
+                    <span data-choice-fill class="size-2 rounded-full bg-[var(--accent)] {% if not selected %}hidden{% endif %}"></span>
+                  </span>
+                  <input type="radio" name="default-mode" value="{{ key }}" class="sr-only" {% if selected %}checked{% endif %} data-pref-radio data-pref-name="defaultMode" data-pref-value="{{ key }}" />
+                  <span class="text-[0.875rem] font-medium text-primary">{{ label }}</span>
+                </span>
+              </label>
+              {% endfor %}
+            </div>
+          </fieldset>
+
+          {# Default AI role #}
+          <fieldset class="flex flex-col gap-3" data-pref-group="defaultAiRole">
+            <legend class="flex flex-col gap-1"><span class="text-[0.82rem] font-medium text-primary">Default AI role</span></legend>
+            <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              {% for key, label in AI_ROLE_LABELS.items() %}
+              {% set selected = user.preferences.defaultAiRole == key %}
+              <label data-choice-card class="group flex cursor-pointer flex-col gap-1.5 rounded-xl border px-4 py-3.5 transition-[border-color,background-color,box-shadow] duration-200 {% if selected %}border-[color-mix(in_oklab,var(--accent)_52%,transparent)] bg-[var(--accent-soft)]{% else %}border-hairline bg-[var(--surface-glass-subtle)] hover:border-hairline-strong{% endif %}">
+                <span class="flex items-center gap-2.5">
+                  <span data-choice-dot class="grid size-4 place-items-center rounded-full border transition-colors duration-200 {% if selected %}border-[var(--accent)]{% else %}border-hairline-strong{% endif %}" aria-hidden="true">
+                    <span data-choice-fill class="size-2 rounded-full bg-[var(--accent)] {% if not selected %}hidden{% endif %}"></span>
+                  </span>
+                  <input type="radio" name="default-ai-role" value="{{ key }}" class="sr-only" {% if selected %}checked{% endif %} data-pref-radio data-pref-name="defaultAiRole" data-pref-value="{{ key }}" />
+                  <span class="text-[0.875rem] font-medium text-primary">{{ label }}</span>
+                </span>
+              </label>
+              {% endfor %}
+            </div>
+          </fieldset>
+
+          <div class="h-px w-full bg-[var(--hairline)]"></div>
+
+          <div class="flex items-start justify-between gap-4">
+            <div class="flex flex-col gap-1">
+              <label for="hide-judgment-pref" class="text-[0.875rem] font-medium text-primary">Hide the judgment while I practise by default</label>
+              <p class="max-w-md text-[0.8rem] leading-relaxed text-tertiary">Recommended for scored practice: you argue from the facts and issues rather than from the reported decision.</p>
+            </div>
+            {% set hide_checked = user.preferences.hideJudgmentWhilePractising %}
+            <button id="hide-judgment-pref" type="button" role="switch" aria-checked="{{ 'true' if hide_checked else 'false' }}"
+                    aria-label="Hide the judgment while I practise by default"
+                    data-pref-switch="hideJudgmentWhilePractising"
+                    class="relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-300 ease-[var(--ease-out-soft)] {% if hide_checked %}border-transparent bg-[var(--accent)]{% else %}border-hairline bg-[var(--surface-sunken)]{% endif %}">
+              <span data-switch-knob class="absolute size-4 rounded-full bg-white shadow-sm transition-transform duration-300 ease-[var(--ease-out-soft)] {% if hide_checked %}translate-x-[1.4rem]{% else %}translate-x-[0.2rem]{% endif %}"></span>
+            </button>
+          </div>
+
+          <p data-prefs-saving hidden class="text-[0.78rem] text-tertiary">Saving…</p>
+          <div data-prefs-saved hidden class="{{ notice_cls('positive') }}" role="note">
+            <span class="mt-0.5 shrink-0">{{ icon('check', 'size-4') }}</span>
+            <div class="flex flex-col gap-1"><span class="text-pretty opacity-90">Preferences saved.</span></div>
+          </div>
+        </div>
+      </section>
+
+      {# Privacy #}
+      <section aria-label="Privacy" class="flex flex-col gap-5">
+        <div class="flex flex-col gap-3">
+          <div class="flex flex-col gap-3">
+            <h2 class="max-w-2xl text-balance text-[1.6rem] font-semibold leading-[1.15] text-primary sm:text-[2rem]">Recording and privacy</h2>
+          </div>
+        </div>
+        <div class="{{ card_cls(extra='flex flex-col gap-3') }}">
+          <span class="inline-flex items-center gap-2 text-tertiary">
+            {{ icon('shield', 'size-4') }}
+            <span class="{{ eyebrow_cls() }}">Default posture</span>
+          </span>
+          <p class="text-[0.9rem] leading-relaxed text-secondary">
+            Microphone audio and camera video are processed entirely in your browser and are never
+            recorded or stored. Only the text transcript of a session is kept, so that it can be
+            scored and reviewed. You may practise every session with the camera switched off.
+          </p>
+          <a href="/privacy" class="text-[0.85rem] font-medium text-secondary underline decoration-[var(--hairline-strong)] underline-offset-4 transition-colors hover:text-primary">Read the full privacy note</a>
+        </div>
+      </section>
+
+      {# Data controls #}
+      <section aria-label="Your data" class="flex flex-col gap-5">
+        <div class="flex flex-col gap-3">
+          <div class="flex flex-col gap-3">
+            <h2 class="max-w-2xl text-balance text-[1.6rem] font-semibold leading-[1.15] text-primary sm:text-[2rem]">Your data</h2>
+            <p class="max-w-2xl text-pretty text-[0.95rem] leading-relaxed text-secondary">Benchroom keeps only what it needs to practise and score your sessions.</p>
+          </div>
+        </div>
+        <div class="{{ card_cls(extra='flex flex-col gap-5') }}">
+          <dl class="grid grid-cols-3 gap-4">
+            <div class="flex flex-col gap-1">
+              <dt class="text-[0.7rem] font-medium uppercase tracking-[0.13em] text-tertiary">Sessions</dt>
+              <dd class="text-[1.3rem] font-semibold text-primary">{{ counts.sessions }}</dd>
+            </div>
+            <div class="flex flex-col gap-1">
+              <dt class="text-[0.7rem] font-medium uppercase tracking-[0.13em] text-tertiary">Scorecards</dt>
+              <dd class="text-[1.3rem] font-semibold text-primary">{{ counts.scorecards }}</dd>
+            </div>
+            <div class="flex flex-col gap-1">
+              <dt class="text-[0.7rem] font-medium uppercase tracking-[0.13em] text-tertiary">Bookmarks</dt>
+              <dd class="text-[1.3rem] font-semibold text-primary">{{ counts.bookmarks }}</dd>
+            </div>
+          </dl>
+
+          <div class="h-px w-full bg-[var(--hairline)]"></div>
+
+          <div class="flex flex-wrap items-center gap-3">
+            <a href="/api/account" class="inline-flex h-10 items-center gap-2 rounded-full border border-hairline bg-[var(--surface-sunken)] px-4 text-[0.875rem] font-medium text-primary transition-colors hover:border-hairline-strong">
+              {{ icon('download', 'size-4') }}
+              Download my data
+            </a>
+            <button type="button" class="{{ btn('ghost', 'md') }}" data-account-clear-history>
+              {{ icon('trash', 'size-4') }}
+              Clear practice history
+            </button>
+            <button type="button" class="{{ btn('danger', 'md') }}" data-account-delete>
+              Delete account
+            </button>
+          </div>
+          <p class="text-[0.78rem] leading-relaxed text-tertiary">
+            Clearing your history removes every session, transcript and scorecard but keeps your
+            account and bookmarks. Deleting your account removes everything irreversibly.
+          </p>
+        </div>
+      </section>
+
+      {# Session #}
+      <section aria-label="Session" class="flex flex-col gap-3">
+        <button type="button" class="{{ btn('secondary', 'md', 'self-start') }}" data-signout>Sign out</button>
+      </section>
+
+    </div>
+  </div>
+</div>
+
+{# Confirmation modal #}
+<div data-account-modal hidden class="fixed inset-0 z-50 flex items-end justify-center p-3 sm:items-center sm:p-6">
+  <div class="absolute inset-0 animate-fade bg-[color-mix(in_oklab,var(--surface-page)_62%,#000)] backdrop-blur-md" data-account-modal-close aria-hidden="true"></div>
+  <div role="dialog" aria-modal="true" aria-label="Confirm"
+       class="glass-strong sheen relative w-full max-w-md animate-rise overflow-hidden rounded-2xl">
+    <div class="flex flex-col gap-1.5 border-b border-hairline px-5 py-4 sm:px-6">
+      <h2 data-account-modal-title class="text-[1.05rem] font-semibold tracking-[-0.02em] text-primary">Confirm</h2>
+      <p data-account-modal-description class="text-[0.82rem] leading-relaxed text-secondary"></p>
+    </div>
+    <div class="max-h-[60vh] overflow-y-auto px-5 py-4 sm:px-6">
+      <p data-account-modal-body class="text-[0.875rem] leading-relaxed text-secondary"></p>
+    </div>
+    <div class="flex flex-wrap justify-end gap-2 border-t border-hairline bg-[var(--surface-glass-subtle)] px-5 py-3.5 sm:px-6">
+      <button type="button" data-account-modal-cancel class="{{ btn('ghost', 'md') }}">Cancel</button>
+      <button type="button" data-account-modal-confirm class="{{ btn('danger', 'md') }}">Confirm</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}<script src="/static/account.js" defer></script>{% endblock %}

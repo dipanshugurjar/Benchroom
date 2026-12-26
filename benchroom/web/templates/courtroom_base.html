@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+
+{# The courtroom has its own shell: no marketing header or footer. #}
+{% block body %}
+<main id="main">{% block content %}{% endblock %}</main>
+{% endblock %}

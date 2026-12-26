@@ -7,10 +7,10 @@ professionals. You argue a real, cited Indian judgment against an AI opponent �
 as opposing counsel, before a presiding judge, or in a full bench simulation —
 and receive a transparent scorecard built from your own transcript.
 
-This repository is the actual application: Next.js (App Router) + TypeScript +
-Tailwind CSS v4 + Motion, with a server-side AI provider abstraction, a RAG
-retrieval layer over a verified case corpus, and a storage layer that runs on a
-local JSON file out of the box or PostgreSQL when a database URL is supplied.
+This repository is the actual application: **FastAPI + Jinja2** with Tailwind
+CSS v4, a server-side AI provider abstraction, a retrieval (RAG) layer over a
+verified case corpus, and a storage layer that runs on a local JSON file out of
+the box or PostgreSQL when a database URL is supplied.
 
 ## Founder
 
@@ -21,32 +21,31 @@ and for the upcoming lawyers to practise.
 
 ## Requirements
 
-- **Node.js 20 or newer** (developed against Node 22).
-- npm (or pnpm/yarn/bun — the scripts are plain `next` invocations).
+- **Python 3.9 or newer.**
 - No database, no API keys and no mail provider are required to run the app.
   Without them it starts in **clearly labelled demo mode**.
 
 ## Getting started
 
 ```bash
-npm install
-npm run dev
+python3 -m venv .venv
+./.venv/bin/pip install -r requirements.txt
+./.venv/bin/uvicorn benchroom.main:app --reload --port 8000
 ```
 
-Open <http://localhost:3000>.
+Open <http://localhost:8000>.
 
-Production build:
+The pre-built stylesheet (`benchroom/web/static/app.css`) is committed, so the
+app runs without any Node toolchain. It is a generated artifact; see
+[Styles](#styles) to rebuild it after changing `src.css` or template classes.
+
+Production:
 
 ```bash
-npm run build
-npm start
+./.venv/bin/uvicorn benchroom.main:app --host 0.0.0.0 --port 8000
 ```
 
-Lint:
-
-```bash
-npm run lint
-```
+Interactive API docs are served at <http://localhost:8000/api/docs>.
 
 ---
 
@@ -61,8 +60,8 @@ This is the single most important thing to understand about the deployment.
   is present in the server environment. Argument generation, judge questions,
   follow-ups and evaluation then run through that model.
 - **Demo mode** is the deterministic engine in
-  [`src/lib/ai/demo-engine.ts`](src/lib/ai/demo-engine.ts). It produces sample
-  courtroom interactions and a rubric-based scorecard (provisions cited,
+  [`benchroom/ai/demo_engine.py`](benchroom/ai/demo_engine.py). It produces
+  sample courtroom interactions and a rubric-based scorecard (provisions cited,
   reasoning connectives, factual anchoring, responses to challenges,
   signposting). It is honest about being a demonstration, and it still grounds
   claims in the verified case corpus.
@@ -73,7 +72,7 @@ This is the single most important thing to understand about the deployment.
 Check what a running deployment is actually using at any time:
 
 ```bash
-curl http://localhost:3000/api/status
+curl http://localhost:8000/api/status
 ```
 
 ---
@@ -85,6 +84,9 @@ Copy the example file and fill in only what you need:
 ```bash
 cp .env.example .env.local
 ```
+
+The server reads from the process environment. Export the values, or load
+`.env.local` with your process manager / shell (`set -a; . ./.env.local; set +a`).
 
 Everything is optional. Anything left blank is treated as "not configured" and
 Benchroom degrades honestly rather than guessing.
@@ -98,7 +100,7 @@ Benchroom degrades honestly rather than guessing.
 | `OPENAI_MODEL` | Model name. | `gpt-4o-mini` |
 | `OPENAI_BASE_URL` | Point at any OpenAI-compatible endpoint. | `https://api.openai.com/v1` |
 | `GROQ_API_KEY` | Groq key (OpenAI-compatible, low latency). | — |
-| `GROQ_MODEL` | Model name. | `llama-3.3-70b-versatile` |
+| `GROQ_MODEL` | Model name. | `openai/gpt-oss-120b` |
 | `ANTHROPIC_API_KEY` | Anthropic key (Messages API). | — |
 | `ANTHROPIC_MODEL` | Model name. | `claude-3-5-sonnet-latest` |
 
@@ -107,8 +109,8 @@ If `AI_PROVIDER` names a provider whose key is missing, Benchroom reports
 `none` (demo mode) rather than silently choosing another.
 
 **All provider keys are read on the server only** (in
-[`src/lib/ai/provider.ts`](src/lib/ai/provider.ts)) and never reach the browser
-bundle.
+[`benchroom/ai/provider.py`](benchroom/ai/provider.py)) and never reach the
+browser bundle.
 
 ### Storage
 
@@ -133,7 +135,7 @@ bundle.
 | `BENCHROOM_AUTH_SECRET` | Alternative name for the same value. | — |
 
 Email/password accounts work with **no configuration at all** — passwords are
-hashed with scrypt (`node:crypto`) and sessions are opaque HttpOnly cookies.
+hashed with scrypt (`hashlib.scrypt`) and sessions are opaque HttpOnly cookies.
 `AUTH_SECRET` only matters once you enable Google sign-in; if it is left as the
 development fallback, Google sign-in still works but logs a warning.
 
@@ -155,28 +157,31 @@ Console, add an **Authorised redirect URI** matching
 | Variable | Purpose |
 | --- | --- |
 | `RESEND_API_KEY` | Resend API key. |
-| `SMTP_URL` | Alternative SMTP URL. |
+| `SMTP_URL` | Alternative SMTP URL (`smtp://` or `smtps://`). |
 | `EMAIL_FROM` | From address for reset emails. |
 
-With **no** mail provider configured, the reset flow still works: the reset link
+Delivery is attempted through Resend when `RESEND_API_KEY` is set, otherwise
+through `SMTP_URL`. Delivery lives in
+[`benchroom/auth/mail.py`](benchroom/auth/mail.py). With **no** provider
+configured — or if delivery fails — the reset flow still works: the reset link
 is returned in the API response and printed to the server log, and the UI says so
-explicitly. Configure any of the above and the link is no longer returned to the
-client.
+explicitly. On a successful send the link is not returned to the client.
 
 ---
 
 ## Case corpus & legal accuracy
 
-The case library holds landmark Indian judgments across eleven categories. Each
-case carries a verified citation, an official source link, key issues, provisions
-and both sides' arguments. Practice sessions are grounded in this material via
-the retrieval layer in [`src/lib/legal/retrieval.ts`](src/lib/legal/retrieval.ts).
+The case library holds **twenty** landmark Indian judgments across **eleven**
+categories. Each case carries a verified citation, an official source link, key
+issues, provisions and both sides' arguments. Practice sessions are grounded in
+this material via the retrieval layer in
+[`benchroom/legal/retrieval.py`](benchroom/legal/retrieval.py).
 
 Benchroom's legal-accuracy constraint is absolute: **it never invents citations,
 judgments, statutory provisions or judicial quotations.** Material that cannot be
 verified is labelled as such and excluded from scored sessions, and the demo
-engine only cites from the verified corpus. See the in-app
-[Privacy & data page](src/app/(site)/privacy/page.tsx) for the full statement.
+engine only cites from the verified corpus. See the in-app **Privacy & data**
+page (`/privacy`) for the full statement.
 
 ---
 
@@ -194,34 +199,36 @@ engine only cites from the verified corpus. See the in-app
 - **Microphone audio and camera video are not recorded by default.** Sessions are
   stored only when you are signed in; guest sessions live in the browser tab and
   are discarded when it closes.
-- Signed-in users can export or delete all of their data from
-  [`/account`](src/app/(site)/account/page.tsx).
+- Signed-in users can export or delete all of their data from `/account`.
 
 ---
 
 ## Project structure
 
 ```
-src/
-  app/
-    (site)/            Marketing shell: home, cases, practice, dashboard,
-                       results, account, auth pages, privacy
-    courtroom/         Live session shell (own layout, no site chrome)
-    api/               Route handlers — AI, auth, sessions, evaluate, account
-  components/
-    ui/                Design-system primitives (buttons, cards, modals, forms)
-    courtroom/         Conversation, waveform, camera, side panels
-    practice/          Case picker and moot setup
-    results/           Scorecard view and guest handoff
-    dashboard/         Session list and dashboard widgets
-    site/, auth/, library/, brand/, providers/
-  lib/
-    ai/                Provider abstraction, prompts, demo engine, evaluation
-    legal/             Case corpus + retrieval (RAG)
-    auth/              Password hashing, sessions, Google OAuth
-    db/                Store interface, JSON + Postgres adapters, repo
-    session/           Runtime (start/advance/finish) and guest handoff
-    hooks/             Voice hook (Web Speech + Web Audio)
+benchroom/
+  main.py              FastAPI app: mounts /static, the JSON API and the page routes
+  config.py            Environment snapshot (Settings), read once at import time
+  domain.py            Shared vocabulary: roles, modes, scoring criteria, formatters
+  api/
+    http.py            Response helpers (ok/fail/…), ApiError and its handler
+    schemas.py         Pydantic request models (mirrors the old zod schemas)
+    routers/           JSON API: status, cases, auth, account, bookmarks,
+                       courtroom, evaluate, sessions, live
+  web/
+    routes.py          Page routes (home, cases, practice, courtroom, results,
+                       dashboard, account, auth, privacy, live 1v1)
+    shell.py           Jinja2 environment, filters and globals
+    icons.py           Inline SVG icon set
+    templates/         base layouts + pages/ and partials/ (Jinja2 macros in ui.html)
+    static/            src.css + built app.css, app.js and the per-page client JS
+  ai/                  provider abstraction, prompts, demo engine, evaluation, live judge
+  legal/               case corpus access + retrieval (RAG)
+  auth/                password hashing, sessions, Google OAuth, reset-email delivery
+  storage/             Store interface, JSON + Postgres adapters, repo
+  session/             Runtime (start/advance/finish) and guest handoff
+  live/                Live 1v1 rooms, messages, signalling
+  data/                cases.json — the verified case corpus
 ```
 
 ### The priority journey
@@ -235,14 +242,32 @@ persistence with an ownership check.
 
 ---
 
+## Styles
+
+Tailwind CSS v4 is used CSS-first: `benchroom/web/static/src.css` imports
+`tailwindcss`, declares the design tokens in `@theme`, and scans the Jinja
+templates (`@source "../templates"`). The compiled output
+`benchroom/web/static/app.css` is committed so the server needs no build step.
+
+Rebuild it after changing `src.css` or template classes:
+
+```bash
+npx @tailwindcss/cli -i benchroom/web/static/src.css -o benchroom/web/static/app.css --minify
+```
+
+---
+
 ## Tech stack
 
-- Next.js 15 (App Router) · React 19 · TypeScript (strict)
+- Python 3.9+ · FastAPI · Starlette · Jinja2 (server-rendered pages)
+- Pydantic v2 for request validation (mirrors the old zod schemas)
+- uvicorn ASGI server
 - Tailwind CSS v4 (CSS-first theme, light/dark via `data-theme`)
-- Motion for transitions, with `prefers-reduced-motion` respected
-- zod for request validation
-- `pg` for optional PostgreSQL persistence
-- Web Speech API + Web Audio API for on-device voice
+- `httpx` for provider/Resend calls; `psycopg` for optional PostgreSQL persistence
+- Scroll-reveal / parallax / hover "linger" effects in plain progressive-
+  enhancement JavaScript — no client framework, no bundler
+- Web Speech API for on-device voice; WebRTC with short-poll signalling for live
+  1v1
 
 ## License
 

@@ -1,0 +1,464 @@
+{% extends "courtroom_base.html" %}
+{% from "partials/ui.html" import btn, badge_cls, eyebrow_cls, notice_cls %}
+
+{# The courtroom — ported from `src/components/courtroom/CourtroomShell.tsx`.
+   The shell renders fully on the server (transcript, case panel, controls) so
+   the page is usable without JavaScript; courtroom.js drives the running
+   session: turns against /api/courtroom/turn, the covered-issues panel, the
+   timer, voice and camera modes, and the finish → evaluate → handoff flow. #}
+
+{% block title %}Courtroom · Benchroom{% endblock %}
+{% block description %}Argue before an AI bench with live voice, transcription and a running transcript.{% endblock %}
+
+{% set is_voice = config.mode != 'text' %}
+{% set wants_camera = config.mode == 'voice-camera' %}
+{% set limit_seconds = config.durationMinutes * 60 %}
+{% set demo = status.ai.engine == 'demo' %}
+{% set CONTROL = 'w-full rounded-xl border border-hairline bg-[var(--surface-solid)] px-3.5 py-2.5 text-[0.9rem] text-primary transition-[border-color,box-shadow] duration-200 placeholder:text-tertiary focus:border-[color-mix(in_oklab,var(--accent)_50%,var(--hairline))] focus:outline-none disabled:opacity-50' %}
+
+{% macro render_turn(turn) -%}
+{% set is_user = turn.role == 'user' %}
+{% set is_system = turn.role == 'system' %}
+<article class="flex gap-3{{ ' flex-row-reverse' if is_user }}" aria-label="{{ turn.speakerLabel }}, {{ (turn.createdAt or '')[11:16] }}">
+  <span class="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full border {{ 'border-hairline bg-[var(--surface-sunken)] text-secondary' if is_user else 'border-[color-mix(in_oklab,var(--accent)_32%,transparent)] bg-[var(--accent-soft)] text-[color-mix(in_oklab,var(--accent)_82%,var(--text-primary))]' }}" aria-hidden="true">
+    {% if is_user %}{{ icon('user', 'size-4') }}{% else %}{{ icon('gavel', 'size-4') }}{% endif %}
+  </span>
+  <div class="flex min-w-0 max-w-[46rem] flex-col gap-1.5{{ ' items-end' if is_user }}">
+    <div class="flex items-center gap-2 text-[0.72rem]{{ ' flex-row-reverse' if is_user }}">
+      <span class="font-medium text-secondary">{{ turn.speakerLabel }}</span>
+      {% if turn.mode != 'system' %}<span class="text-tertiary">{{ 'spoken' if turn.mode == 'voice' else 'typed' }}</span>{% endif %}
+      <span class="text-tertiary">{{ (turn.createdAt or '')[11:16] }}</span>
+    </div>
+    <div class="rounded-2xl border px-4 py-3 text-[0.9rem] leading-relaxed {% if is_user %}border-transparent bg-[var(--text-primary)] text-[var(--text-inverse)] rounded-tr-md{% elif is_system %}border-hairline bg-[var(--surface-glass-subtle)] text-secondary rounded-tl-md{% else %}border-hairline bg-[var(--surface-glass)] text-primary rounded-tl-md{% endif %}">
+      <p class="whitespace-pre-wrap text-pretty">{{ turn.text }}</p>
+    </div>
+    {% if turn.citations %}
+    <ul class="flex flex-wrap gap-x-3 gap-y-1{{ ' justify-end' if is_user }}">
+      {% for c in turn.citations %}
+      <li><a href="{{ c.url }}" target="_blank" rel="noopener noreferrer" class="text-[0.72rem] text-tertiary underline decoration-[var(--hairline-strong)] underline-offset-4 transition-colors hover:text-secondary">{{ c.label }}</a></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if turn.uncertainty %}
+    <p class="max-w-[46rem] text-[0.75rem] italic text-tertiary{{ ' text-right' if is_user }}">{{ turn.uncertainty }}</p>
+    {% endif %}
+  </div>
+</article>
+{%- endmacro %}
+
+{% block content %}
+
+<div class="flex h-dvh flex-col overflow-hidden" data-courtroom-root>
+
+  {# Top bar ---------------------------------------------------------- #}
+  <header class="glass-strong z-30 border-x-0 border-t-0">
+    <div class="flex h-14 items-center gap-3 px-3 sm:px-5">
+      <a href="/" aria-label="Benchroom home" class="shrink-0">
+        <svg viewBox="0 0 32 32" fill="none" aria-hidden="true" class="size-6">
+          <rect x="3.1" y="3.1" width="25.8" height="19.4" rx="6.2" stroke="currentColor" stroke-width="2" />
+          <path d="M9.6 22.4V29.2L16.6 22.4H9.6Z" fill="currentColor" />
+          <path d="M8.7 13.9h14.6" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          <path d="M11.6 13.9v3.9M20.4 13.9v3.9" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+        </svg>
+      </a>
+      <div class="hidden h-6 w-px bg-[var(--hairline)] sm:block" aria-hidden="true"></div>
+      <div class="min-w-0 flex-1">
+        <p class="truncate text-[0.85rem] font-medium text-primary">{{ case_data.shortTitle }}</p>
+        <p class="hidden truncate text-[0.72rem] text-tertiary sm:block">{{ case_data.citation }} · {{ case_data.court }}</p>
+      </div>
+
+      <div class="hidden items-center gap-2 sm:flex">
+        <span class="{{ badge_cls('caution' if demo else 'positive') }}">
+          <span class="size-1.5 rounded-full bg-[currentColor]" aria-hidden="true"></span>
+          {{ 'Demo mode' if demo else 'Live AI' }}
+        </span>
+        <span data-fallback-badge class="{{ badge_cls('caution', 'max-w-[14rem] truncate') }}{{ '' if notice else ' hidden' }}">Fallback used</span>
+      </div>
+
+      <button type="button" data-drawer-open="left" class="{{ btn('quiet', 'sm', 'lg:hidden') }}">Case</button>
+      <button type="button" data-drawer-open="right" class="{{ btn('quiet', 'sm', 'lg:hidden') }}">Session</button>
+    </div>
+  </header>
+
+  {# Workspace -------------------------------------------------------- #}
+  <div class="relative flex min-h-0 flex-1 lg:grid lg:grid-cols-[19rem_minmax(0,1fr)_21rem]">
+
+    {# Left panel ---------------------------------------------------- #}
+    <div class="fixed inset-0 z-40 hidden bg-[color-mix(in_oklab,var(--surface-page)_55%,#000)] backdrop-blur-sm lg:hidden" data-drawer-backdrop="left" hidden aria-hidden="true"></div>
+    <aside aria-label="Case and bench" data-drawer="left"
+           class="z-50 flex min-h-0 flex-col border-hairline bg-[var(--surface-glass-strong)] backdrop-blur-2xl fixed inset-y-0 w-[88%] max-w-sm transition-transform duration-300 ease-[var(--ease-out-soft)] left-0 border-r -translate-x-full lg:static lg:z-auto lg:w-auto lg:max-w-none lg:translate-x-0 lg:shadow-none">
+      <div class="flex items-center justify-between border-b border-hairline px-4 py-3 lg:hidden">
+        <span class="text-[0.72rem] font-semibold uppercase tracking-[0.16em] text-tertiary">Case and bench</span>
+        <button type="button" data-drawer-close class="{{ btn('ghost', 'icon') }}" aria-label="Close panel">{{ icon('close', 'size-4') }}</button>
+      </div>
+      <div class="min-h-0 flex-1 overflow-y-auto p-4 lg:p-5">
+        <div class="reveal flex flex-col gap-6" data-reveal data-variant="up">
+          <div class="flex flex-col gap-3">
+            <p class="{{ eyebrow_cls() }}">Before the court</p>
+            <h1 class="text-[1.05rem] font-semibold leading-snug tracking-[-0.02em] text-primary">{{ case_data.title }}</h1>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="{{ badge_cls() }}">{{ case_data.year }}</span>
+              <span class="{{ badge_cls('accent') }}">{{ case_data.primaryCategory }}</span>
+              {% if case_data.verified %}
+              <span class="{{ badge_cls('positive') }}">Source-checked</span>
+              {% else %}
+              <span class="{{ badge_cls('caution') }}">Unverified</span>
+              {% endif %}
+            </div>
+            <a href="/cases/{{ case_data.slug }}" class="text-[0.78rem] font-medium text-secondary underline decoration-[var(--hairline-strong)] underline-offset-4 transition-colors hover:text-primary">Open the full case file</a>
+          </div>
+
+          <div class="h-px w-full bg-[var(--hairline)]"></div>
+
+          <dl class="flex flex-col gap-3">
+            <div class="flex flex-col gap-1">
+              <dt class="text-[0.68rem] font-medium uppercase tracking-[0.14em] text-tertiary">You appear as</dt>
+              <dd class="text-[0.9rem] font-medium text-primary">{{ ROLE_LABELS[config.userRole] }}</dd>
+            </div>
+            <div class="flex flex-col gap-1">
+              <dt class="text-[0.68rem] font-medium uppercase tracking-[0.14em] text-tertiary">Ranged against</dt>
+              <dd class="text-[0.9rem] font-medium text-primary">{{ AI_ROLE_LABELS[config.aiRole] }}</dd>
+            </div>
+            <div class="flex flex-col gap-1">
+              <dt class="text-[0.68rem] font-medium uppercase tracking-[0.14em] text-tertiary">Difficulty</dt>
+              <dd class="text-[0.9rem] font-medium text-primary">{{ config.difficulty }}</dd>
+            </div>
+          </dl>
+
+          <div class="h-px w-full bg-[var(--hairline)]"></div>
+
+          <div class="flex flex-col gap-3">
+            <p class="{{ eyebrow_cls() }}">Issues before the court</p>
+            <ol class="flex flex-col gap-2.5">
+              {% for issue in case_data.issues %}
+              {% set done = issue.id in initial_covered %}
+              <li class="flex gap-2.5" data-issue-item data-issue-id="{{ issue.id }}">
+                <span data-issue-mark
+                      class="mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border text-[0.6rem] {{ 'border-transparent bg-[var(--accent)] text-[var(--text-inverse)]' if done else 'border-hairline-strong text-tertiary' }}"
+                      aria-hidden="true">
+                  <span data-issue-number class="{{ 'hidden' if done }}">{{ loop.index }}</span>
+                  <span data-issue-check class="{{ '' if done else 'hidden' }}">{{ icon('check', 'size-3') }}</span>
+                </span>
+                <span data-issue-text class="text-[0.82rem] leading-relaxed {{ 'text-primary' if done else 'text-secondary' }}">{{ issue.text }}</span>
+              </li>
+              {% endfor %}
+            </ol>
+          </div>
+
+          <div class="h-px w-full bg-[var(--hairline)]"></div>
+
+          <div class="flex flex-col gap-3">
+            <p class="{{ eyebrow_cls() }}">Reference notes</p>
+            {% if config.hideJudgment %}
+            <div class="{{ notice_cls('neutral') }}">
+              <span class="mt-0.5 shrink-0">{{ icon('shield', 'size-4') }}</span>
+              <span class="text-pretty">The judgment is hidden for this session. Argue from the facts, the issues and the provisions — the bench will not accept the decision as authority.</span>
+            </div>
+            {% endif %}
+            {% if case_data.materialFacts %}
+            <ul class="flex flex-col gap-2">
+              {% for fact in case_data.materialFacts[:4] %}
+              <li class="flex gap-2.5 text-[0.8rem] leading-relaxed text-secondary">
+                <span class="mt-1.5 size-1 shrink-0 rounded-full bg-[var(--text-tertiary)]" aria-hidden="true"></span>
+                <span>{{ fact }}</span>
+              </li>
+              {% endfor %}
+            </ul>
+            {% endif %}
+            {% if case_data.provisions %}
+            <div class="flex flex-col gap-2 pt-1">
+              <span class="text-[0.68rem] font-medium uppercase tracking-[0.14em] text-tertiary">Provisions in issue</span>
+              <ul class="flex flex-wrap gap-1.5">
+                {% for provision in case_data.provisions %}
+                <li title="{{ provision.note }}"><span class="{{ badge_cls() }}">{{ provision.label }}</span></li>
+                {% endfor %}
+              </ul>
+            </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    {# Centre column ------------------------------------------------- #}
+    <section aria-label="Courtroom" class="flex min-h-0 flex-1 flex-col border-hairline lg:border-x">
+      <div class="flex items-center gap-3 border-b border-hairline px-4 py-2.5">
+        <span data-speaker-dot class="size-2 shrink-0 rounded-full bg-[var(--text-tertiary)]" aria-hidden="true"></span>
+        <span data-speaker-label class="min-w-0 flex-1 truncate text-[0.84rem] font-medium text-primary">Ready when you are</span>
+        <button type="button" data-interrupt class="{{ btn('ghost', 'sm', 'hidden') }}">Interrupt</button>
+      </div>
+
+      <div data-conversation-scroll class="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
+        <div data-conversation-inner class="mx-auto flex w-full max-w-3xl flex-col gap-5">
+          <div class="reveal" data-welcome data-reveal data-variant="up">
+            <div class="glass sheen relative flex flex-col gap-4 rounded-2xl p-5">
+              <div class="flex flex-col gap-1.5">
+                <p class="{{ eyebrow_cls() }}">You are in the courtroom</p>
+                <p class="text-[0.95rem] leading-relaxed text-primary">
+                  You appear as <strong class="font-semibold">{{ ROLE_LABELS[config.userRole] }}</strong>
+                  before the <strong class="font-semibold">{{ AI_ROLE_LABELS[config.aiRole] }}</strong> at
+                  <strong class="font-semibold">{{ config.difficulty }}</strong> difficulty.
+                </p>
+                <p class="text-[0.85rem] leading-relaxed text-secondary">
+                  {{ MODE_LABELS[config.mode] }}{% if limit_seconds %} · {{ limit_seconds|clock }} on the clock{% else %} · open-ended{% endif %}.
+                  Read the opening below, then take the floor.
+                </p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" data-start class="{{ btn('primary', 'md') }}">
+                  {{ icon('play', 'size-4') }}
+                  Start the session
+                </button>
+                <span class="text-[0.78rem] text-tertiary">{{ 'The microphone is live — begin speaking whenever you are ready.' if is_voice else 'The timer begins on Start.' }}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-4" data-conversation-list>
+            {% for turn in initial_turns %}{{ render_turn(turn) }}{% endfor %}
+          </div>
+
+          <div class="hidden items-center gap-1.5 pl-11" data-busy aria-label="The bench is considering">
+            <span class="size-1.5 animate-pulse-slow rounded-full bg-[var(--text-tertiary)]"></span>
+            <span class="size-1.5 animate-pulse-slow rounded-full bg-[var(--text-tertiary)]" style="animation-delay: 0.2s"></span>
+            <span class="size-1.5 animate-pulse-slow rounded-full bg-[var(--text-tertiary)]" style="animation-delay: 0.4s"></span>
+          </div>
+
+          <p class="hidden pl-11 text-[0.85rem] italic text-tertiary" data-interim>“<span data-interim-text></span>”</p>
+        </div>
+      </div>
+
+      {# Banners ------------------------------------------------------ #}
+      <div class="flex flex-col gap-2 px-4 pt-2 sm:px-6">
+        <div data-demo-notice class="{{ notice_cls('caution') }}{{ '' if notice else ' hidden' }}">
+          <span class="mt-0.5 shrink-0">{{ icon('sparkle', 'size-4') }}</span>
+          <span class="text-pretty"><strong class="font-semibold">Demo mode.</strong> <span data-demo-notice-text>{{ notice or '' }}</span></span>
+        </div>
+        <div class="hidden" data-error-banner><div class="{{ notice_cls('critical') }}"><span class="text-pretty" data-error-text></span></div></div>
+        <div class="hidden" data-voice-error-banner><div class="{{ notice_cls('caution') }}"><span class="text-pretty" data-voice-error-text></span></div></div>
+        <div class="hidden" data-voice-unsupported>
+          <div class="{{ notice_cls('caution') }}">
+            <span class="mt-0.5 shrink-0">{{ icon('mic-off', 'size-4') }}</span>
+            <span class="text-pretty">This browser does not support speech recognition, so voice input is off. You can type every submission — the session works fully.</span>
+          </div>
+        </div>
+        <div class="hidden" data-camera-unsupported>
+          <div class="{{ notice_cls('caution') }}">
+            <span class="mt-0.5 shrink-0">{{ icon('camera-off', 'size-4') }}</span>
+            <span class="text-pretty">This browser does not expose a camera. Continue without it — every session can be completed with the camera off.</span>
+          </div>
+        </div>
+      </div>
+
+      {# Composer ----------------------------------------------------- #}
+      <div class="border-t border-hairline px-4 py-3 sm:px-6">
+        <div class="mx-auto flex w-full max-w-3xl flex-col gap-3">
+          <div class="{{ 'flex' if is_voice else 'hidden' }} items-center gap-3" data-voice-row>
+            <button type="button" data-mute class="{{ btn('secondary', 'icon') }}" aria-pressed="true" aria-label="Mute microphone" title="Mute">
+              <span data-icon="mic">{{ icon('mic', 'size-[18px]') }}</span>
+              <span data-icon="mic-off" class="hidden">{{ icon('mic-off', 'size-[18px]') }}</span>
+            </button>
+
+            <div class="flex min-w-0 flex-1 items-center gap-3">
+              <div data-waveform class="flex h-10 items-center justify-center gap-[3px] min-w-0 flex-1" aria-hidden="true"></div>
+              <span data-voice-status class="hidden shrink-0 text-[0.72rem] text-tertiary sm:inline">Mic off until you start</span>
+            </div>
+
+            <button type="button" data-replay class="{{ btn('ghost', 'icon') }}" aria-label="Replay the last turn" title="Replay the last turn">
+              <span data-icon="volume">{{ icon('volume', 'size-[18px]') }}</span>
+              <span data-icon="volume-off" class="hidden">{{ icon('volume-off', 'size-[18px]') }}</span>
+            </button>
+
+            <button type="button" data-camera-toggle class="{{ 'inline-flex' if wants_camera else 'hidden' }} {{ btn('ghost', 'icon') }}" aria-pressed="{{ 'true' if (wants_camera and config.cameraEnabled) else 'false' }}" aria-label="Turn camera on" title="Camera off">
+              <span data-icon="camera">{{ icon('camera', 'size-[18px]') }}</span>
+              <span data-icon="camera-off" class="hidden">{{ icon('camera-off', 'size-[18px]') }}</span>
+            </button>
+          </div>
+
+          <div class="flex items-end gap-2">
+            <label for="courtroom-input" class="sr-only">Your submission</label>
+            <textarea id="courtroom-input" rows="1" data-input
+                      placeholder="{{ 'Speak, or type your submission here…' if is_voice else 'Type your submission here…' }}"
+                      class="{{ CONTROL }} max-h-40 min-h-[2.75rem] flex-1 resize-none py-3"></textarea>
+            <button type="button" data-send class="{{ btn('primary', 'icon') }}" aria-label="Send submission" title="Send" disabled>
+              {{ icon('gavel', 'size-[18px]') }}
+            </button>
+          </div>
+          <p class="text-[0.72rem] text-tertiary" data-composer-hint>{{ 'Speak and your submission is sent automatically the moment you pause. You can also type. Benchroom never uploads your microphone audio or video.' if is_voice else 'Enter sends · Shift+Enter adds a line. Benchroom never uploads your microphone audio or video.' }}</p>
+        </div>
+      </div>
+    </section>
+
+    {# Right panel --------------------------------------------------- #}
+    <div class="fixed inset-0 z-40 hidden bg-[color-mix(in_oklab,var(--surface-page)_55%,#000)] backdrop-blur-sm lg:hidden" data-drawer-backdrop="right" hidden aria-hidden="true"></div>
+    <aside aria-label="Session" data-drawer="right"
+           class="z-50 flex min-h-0 flex-col border-hairline bg-[var(--surface-glass-strong)] backdrop-blur-2xl fixed inset-y-0 w-[88%] max-w-sm transition-transform duration-300 ease-[var(--ease-out-soft)] right-0 border-l translate-x-full lg:static lg:z-auto lg:w-auto lg:max-w-none lg:translate-x-0 lg:shadow-none">
+      <div class="flex items-center justify-between border-b border-hairline px-4 py-3 lg:hidden">
+        <span class="text-[0.72rem] font-semibold uppercase tracking-[0.16em] text-tertiary">Session</span>
+        <button type="button" data-drawer-close class="{{ btn('ghost', 'icon') }}" aria-label="Close panel">{{ icon('close', 'size-4') }}</button>
+      </div>
+      <div class="min-h-0 flex-1 overflow-y-auto p-4 lg:p-5">
+        <div class="reveal flex flex-col gap-6" data-reveal data-variant="up">
+          {# Timer #}
+          <div class="flex flex-col gap-3">
+            <p class="{{ eyebrow_cls() }}">Session timer</p>
+            <div class="flex items-end justify-between gap-2">
+              <span data-timer class="font-mono text-[2rem] font-semibold leading-none tracking-[-0.03em] tabular-nums text-primary">00:00</span>
+              <span class="text-[0.75rem] text-tertiary">{% if limit_seconds %}of {{ limit_seconds|clock }}{% else %}No limit{% endif %}</span>
+            </div>
+            {% if limit_seconds %}
+            <div class="flex flex-col gap-1.5">
+              <div class="h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-sunken)]" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">
+                <div data-timer-progress class="h-full rounded-full transition-[width] duration-700 ease-[var(--ease-out-soft)] bg-[var(--text-tertiary)]" style="width: 0%"></div>
+              </div>
+            </div>
+            {% endif %}
+            <p data-status-line class="text-[0.75rem] text-tertiary">Not started</p>
+          </div>
+
+          <div class="h-px w-full bg-[var(--hairline)]"></div>
+
+          {# Controls #}
+          <div class="flex flex-col gap-2.5">
+            <p class="{{ eyebrow_cls() }}">Controls</p>
+            <button type="button" data-toggle-run class="{{ btn('primary', 'md', 'w-full') }}"
+                    data-active-class="{{ btn('quiet', 'md', 'w-full') }}"
+                    data-idle-class="{{ btn('primary', 'md', 'w-full') }}">
+              <span data-icon="play">{{ icon('play', 'size-4') }}</span>
+              <span data-icon="pause" class="hidden">{{ icon('pause', 'size-4') }}</span>
+              <span data-run-label>Start</span>
+            </button>
+
+            <button type="button" data-mute-control class="{{ 'inline-flex' if is_voice else 'hidden' }} {{ btn('secondary', 'md', 'w-full') }}" aria-pressed="true">
+              <span data-icon="mic">{{ icon('mic', 'size-4') }}</span>
+              <span data-icon="mic-off" class="hidden">{{ icon('mic-off', 'size-4') }}</span>
+              <span data-mute-label>Mute</span>
+            </button>
+
+            <button type="button" data-camera-control class="{{ 'inline-flex' if wants_camera else 'hidden' }} {{ btn('quiet', 'md', 'w-full') }}" aria-pressed="{{ 'true' if (wants_camera and config.cameraEnabled) else 'false' }}">
+              <span data-icon="camera">{{ icon('camera', 'size-4') }}</span>
+              <span data-icon="camera-off" class="hidden">{{ icon('camera-off', 'size-4') }}</span>
+              <span data-camera-label>Camera off</span>
+            </button>
+
+            <button type="button" data-view-transcript class="{{ btn('secondary', 'md', 'w-full') }}">
+              {{ icon('transcript', 'size-4') }} View transcript
+            </button>
+            <button type="button" data-take-notes class="{{ btn('secondary', 'md', 'w-full') }}">
+              {{ icon('gavel', 'size-4') }} Take notes
+            </button>
+            <button type="button" data-end class="{{ btn('danger', 'md', 'w-full') }}">
+              {{ icon('stop', 'size-4') }} <span data-end-label>End session</span>
+            </button>
+          </div>
+
+          {# Voice #}
+          <div class="hidden" data-voice-block>
+            <div class="h-px w-full bg-[var(--hairline)]"></div>
+            <div class="flex flex-col gap-3 pt-6">
+              <p class="{{ eyebrow_cls() }}">Voice</p>
+              <div class="flex flex-col gap-2">
+                <span class="text-[0.78rem] font-medium text-primary">Speaking pace</span>
+                <div role="radiogroup" aria-label="Speaking pace" data-speed-group class="inline-flex flex-wrap gap-0.5 rounded-full border border-hairline bg-[var(--surface-glass-subtle)] p-0.5 backdrop-blur-xl">
+                  <button type="button" role="radio" value="calm" aria-checked="false" class="rounded-full px-3 py-1.5 text-[0.78rem] font-medium transition-colors duration-200 text-tertiary hover:text-secondary">Calm</button>
+                  <button type="button" role="radio" value="natural" aria-checked="true" class="rounded-full px-3 py-1.5 text-[0.78rem] font-medium transition-colors duration-200 bg-[var(--surface-solid)] text-primary shadow-[var(--shadow-ambient)]">Natural</button>
+                  <button type="button" role="radio" value="brisk" aria-checked="false" class="rounded-full px-3 py-1.5 text-[0.78rem] font-medium transition-colors duration-200 text-tertiary hover:text-secondary">Brisk</button>
+                </div>
+              </div>
+              <label class="hidden flex flex-col gap-2" data-voice-select-wrap>
+                <span class="text-[0.78rem] font-medium text-primary">Speaking voice</span>
+                <select data-voice-select class="{{ CONTROL }} appearance-none pr-9"></select>
+              </label>
+              <p class="text-[0.72rem] leading-relaxed text-tertiary">Speech is synthesised on your device — Benchroom never uploads your voice.</p>
+            </div>
+          </div>
+
+          {# Self-view #}
+          <div class="{{ '' if (wants_camera and config.cameraEnabled) else 'hidden' }}" data-selfview-block>
+            <div class="h-px w-full bg-[var(--hairline)]"></div>
+            <div class="flex flex-col gap-2 pt-6">
+              <div class="flex items-center justify-between">
+                <p class="{{ eyebrow_cls() }}">Self-view</p>
+                <span class="text-[0.72rem] text-tertiary">on · <span data-camera-clock>00:00</span></span>
+              </div>
+              <div class="relative aspect-[4/3] w-full overflow-hidden rounded-xl border border-hairline bg-[var(--surface-sunken)]">
+                <video data-camera-video muted playsinline class="size-full object-cover [transform:scaleX(-1)]"></video>
+                <span class="absolute bottom-2 left-2 rounded-full bg-[color-mix(in_oklab,#000_55%,transparent)] px-2 py-0.5 text-[0.68rem] font-medium text-white">Self-view · not recorded</span>
+              </div>
+              <p class="text-[0.72rem] leading-relaxed text-tertiary">Processed in your browser and never stored. Benchroom does not assess your appearance, and every session can be completed with the camera off.</p>
+            </div>
+          </div>
+
+          <div class="h-px w-full bg-[var(--hairline)]"></div>
+
+          {# Issues covered #}
+          <div class="flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+              <p class="{{ eyebrow_cls() }}">Issues covered</p>
+              <span class="text-[0.72rem] text-tertiary" data-covered-count>{{ initial_covered|length }}/{{ case_data.issues|length }}</span>
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <div class="h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-sunken)]" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">
+                <div data-covered-progress class="h-full rounded-full transition-[width] duration-700 ease-[var(--ease-out-soft)] bg-[var(--accent)]" style="width: 0%"></div>
+              </div>
+            </div>
+            <ul class="hidden flex-col gap-2" data-covered-list></ul>
+            <p class="text-[0.8rem] leading-relaxed text-tertiary" data-covered-empty>{{ case_data.issues|length|pluralise('issue') }} before the court. Those you argue will be ticked here as the session runs.</p>
+          </div>
+
+          <div class="h-px w-full bg-[var(--hairline)]"></div>
+
+          {# Notes #}
+          <div class="flex flex-col gap-2">
+            <p class="{{ eyebrow_cls() }}">Argument notes</p>
+            <label for="argument-notes" class="sr-only">Argument notes</label>
+            <textarea id="argument-notes" rows="6" data-notes class="{{ CONTROL }} resize-y leading-relaxed" placeholder="Capture authorities, distinctions and points you do not want to lose…"></textarea>
+            <p class="text-[0.72rem] text-tertiary">{{ 'Saved with this session when you end it.' if signed_in else 'Kept in this browser only — sign in to save sessions.' }}</p>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  {# Transcript modal ------------------------------------------------- #}
+  <div data-transcript-modal class="fixed inset-0 z-50 hidden"
+       data-open-class="fixed inset-0 z-50 flex items-end justify-center p-3 sm:items-center sm:p-6"
+       data-closed-class="fixed inset-0 z-50 hidden">
+    <div class="absolute inset-0 animate-fade bg-[color-mix(in_oklab,var(--surface-page)_62%,#000)] backdrop-blur-md" data-modal-backdrop></div>
+    <div class="glass-strong sheen relative w-full animate-rise overflow-hidden rounded-2xl max-w-3xl" role="dialog" aria-modal="true" aria-label="Session transcript">
+      <div class="flex flex-col gap-1.5 border-b border-hairline px-5 py-4 sm:px-6">
+        <h2 class="text-[1.05rem] font-semibold tracking-[-0.02em] text-primary">Session transcript</h2>
+        <p class="text-[0.82rem] text-secondary">Exactly what was said, in order. Benchroom does not retain your audio or video.</p>
+      </div>
+      <div class="max-h-[60vh] overflow-y-auto px-5 py-4 sm:px-6" data-transcript-body></div>
+      <div class="flex flex-wrap justify-end gap-2 border-t border-hairline bg-[var(--surface-glass-subtle)] px-5 py-3.5 sm:px-6">
+        <button type="button" data-modal-close class="{{ btn('secondary', 'md') }}">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script type="application/json" id="courtroom-state">{
+  "variant": {{ variant|tojson }},
+  "sessionId": {{ session_id|tojson }},
+  "config": {{ config|tojson }},
+  "caseData": {{ case_data|tojson }},
+  "initialTurns": {{ initial_turns|tojson }},
+  "initialCovered": {{ initial_covered|tojson }},
+  "notice": {{ notice|tojson }},
+  "signedIn": {{ 'true' if signed_in else 'false' }},
+  "demo": {{ 'true' if demo else 'false' }},
+  "roleLabels": {{ ROLE_LABELS|tojson }},
+  "aiRoleLabels": {{ AI_ROLE_LABELS|tojson }},
+  "modeLabels": {{ MODE_LABELS|tojson }},
+  "icons": {
+    "user": {{ icon('user', 'size-4')|tojson }},
+    "gavel": {{ icon('gavel', 'size-4')|tojson }},
+    "check": {{ icon('check', 'mt-0.5 size-3.5 shrink-0 text-[var(--accent)]')|tojson }}
+  }
+}</script>
+<script src="/static/courtroom.js" defer></script>
+{% endblock %}
