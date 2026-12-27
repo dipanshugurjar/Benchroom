@@ -126,6 +126,14 @@ CONCESSION_RE = re.compile(
     re.IGNORECASE,
 )
 
+# Counsel sidestepping the question the bench put: the bench brings them back.
+DODGE_RE = re.compile(
+    r"\b(in any event|in any case|be that as it may|regardless|at any rate|that said|"
+    r"that having been said|leaving that aside|setting that aside|putting that to one side|"
+    r"as i was saying|as i said|moving on|more importantly|needless to say)\b",
+    re.IGNORECASE,
+)
+
 
 def _contains_any(text: str, markers: list[str]) -> bool:
     t = text.lower()
@@ -491,7 +499,26 @@ JUDGE_QUESTIONS: list[Callable[[dict[str, Any], _TurnContext], _Reaction]] = [
         "say": "What relief exactly are you seeking from this Court, and on which provision does the Court's power to grant it rest?",
         "label": "Formulate the relief sought",
     },
+    lambda c, ctx: {
+        "say": "You have asserted it, counsel, but the Court cannot act on assertion. Take me to the source — which provision, and which words of it, does your claim rest on?",
+        "label": "Demand the source of the proposition",
+    },
+    lambda c, ctx: {
+        "say": f"That is not the question I asked you. I asked whether the Court should accept your position on {ctx['issueLabel']}. Answer that, and nothing else for now.",
+        "label": "Pin counsel to the question actually asked",
+    },
+    lambda c, ctx: {
+        "say": f"Counsel, you are drifting from the point. Come back to the question the Court put to you. On {ctx['issueLabel']}, what is your answer?",
+        "label": "Interrupt a digression and return counsel to the question",
+    },
+    lambda c, ctx: {
+        "say": "If the Court were to doubt you on that, your whole case would rest on it. Produce the authority, and tell the Court what it decided, as distinct from what it merely observed.",
+        "label": "Require the authority relied on and its holding",
+    },
 ]
+
+# Roles in which the deterministic engine speaks from the bench.
+_JUDGE_ROLES = ("presiding-judge", "judicial-bench", "full-courtroom")
 
 
 def _opposing_move_0(c: dict[str, Any], ctx: _TurnContext, seed: str) -> _Reaction:
@@ -542,6 +569,21 @@ def _trim_fact(fact: str) -> str:
     return f"{cleaned[:87]}…" if len(cleaned) > 90 else cleaned
 
 
+def _issue_label(text: str) -> str:
+    """A clean label for an issue that reads correctly inside a sentence.
+
+    Issue text is framed as a question ("Whether the amending power ... is
+    unlimited ..."). Stripping "Whether" leaves a bare clause that breaks the
+    grammar of the sentences it is dropped into, so the form is kept and only
+    the leading capital and any trailing full stop are removed:
+    "whether the amending power ... is unlimited ...".
+    """
+    label = re.sub(r"\.$", "", text).strip()
+    if label[:7].lower() == "whether":
+        label = "whether" + label[7:]
+    return label
+
+
 def _make_context(
     c: dict[str, Any],
     history: list[Any],
@@ -561,9 +603,7 @@ def _make_context(
     issue_text = uncovered.get("text") if uncovered else None
     return {
         "issueLabel": (
-            re.sub(r"\.$", "", re.sub(r"^Whether\s+", "", issue_text, flags=re.IGNORECASE))
-            if issue_text
-            else "the issue before the court"
+            _issue_label(issue_text) if issue_text else "the issue before the court"
         ),
         "factAnchor": _trim_fact(fact_line) if fact_line else "the record",
         "userRole": user_role,
@@ -588,7 +628,7 @@ def demo_opening(
     seed = f"{c['slug']}:opening:{ai_role}:{user_role}"
 
     if first_issue:
-        issue_label = re.sub(r"\.$", "", re.sub(r"^Whether\s+", "", first_issue["text"], flags=re.IGNORECASE))
+        issue_label = _issue_label(first_issue["text"])
     else:
         issue_label = "the question before the court"
 
@@ -604,7 +644,13 @@ def demo_opening(
     if ai_role == "full-courtroom":
         point = _pick(c["argumentFraming"]["respondent"], seed, 2)
         return {
-            "say": f"Court is in session. Counsel, the bench would first like to know the precise question you are inviting us to decide, namely {issue_label}. Respondent's counsel has already indicated the answer you will receive: {_lowercase_first(point)} Kindly commence.",
+            "say": (
+                "The Bench: Court is in session. This bench is constituted, and "
+                "opposing counsel appears for the respondent. Counsel, before we hear "
+                f"anything else, tell us the precise question you invite the Court to decide — {issue_label}. "
+                "Opposing counsel: And for the respondent, I will say at once: "
+                f"{_lowercase_first(point)}"
+            ),
             "uncertainty": None,
             "questions_asked": [f"Fix the question before the court: {issue_label}"],
             "covered_issue_ids": [],
@@ -617,7 +663,10 @@ def demo_opening(
     )
 
     return {
-        "say": f"Court is in session. Counsel, this bench will hear submissions on {issue_label}. {pressure} You may commence.",
+        "say": (
+            f"Court is in session. Counsel, we will take up {issue_label}. {pressure} "
+            "Begin — and tell the Court at the outset which provision you rely on, and why."
+        ),
         "uncertainty": None,
         "questions_asked": [f"Commence on {issue_label}"],
         "covered_issue_ids": [],
@@ -669,6 +718,15 @@ def demo_turn(
     uncertainty: Optional[str] = None
     questions_asked: list[str] = []
 
+    def _speak(bench_say: str, with_opposing: bool = True) -> str:
+        """Label the voices of a full courtroom; speak plainly in every other role."""
+        if ai_role != "full-courtroom":
+            return bench_say
+        if not with_opposing:
+            return f"The Bench: {bench_say}"
+        opp = _pick([OPPOSING_MOVES[0], OPPOSING_MOVES[1]], seed, 11)(c, ctx, seed)
+        return f"The Bench: {bench_say} Opposing counsel: {opp['say']}"
+
     # 1. Unverifiable authority — say so plainly, in every role.
     if unknown_sections:
         uncertainty = (
@@ -677,7 +735,7 @@ def demo_turn(
         )
         questions_asked.append("Confirm the authority relied on")
         return {
-            "say": f"Before you go on — {_lowercase_first(uncertainty)}",
+            "say": _speak(f"Before you go on — {_lowercase_first(uncertainty)}", with_opposing=False),
             "uncertainty": uncertainty,
             "questions_asked": questions_asked,
             "covered_issue_ids": covered,
@@ -714,28 +772,40 @@ def demo_turn(
         reaction = _react(tone_bank, ai_role, ctx, _echo_of(user_text), seed)
         questions_asked.append(reaction["label"])
         return {
-            "say": reaction["say"],
+            "say": _speak(reaction["say"], with_opposing=False),
             "uncertainty": None,
             "questions_asked": questions_asked,
             "covered_issue_ids": covered,
         }
 
-    # 3. Judge asking for the provision, where counsel has argued without one.
+    # 3. Counsel dodged the question or moved off it: the bench pins them back.
+    dodge = bool(DODGE_RE.search(user_text)) and len(re.split(r"\s+", user_text)) > 12
+    if dodge and ai_role in _JUDGE_ROLES:
+        q = JUDGE_QUESTIONS[8](c, ctx)
+        questions_asked.append(q["label"])
+        return {
+            "say": _speak(q["say"]),
+            "uncertainty": None,
+            "questions_asked": questions_asked,
+            "covered_issue_ids": covered,
+        }
+
+    # 4. Judge asking for the provision, where counsel has argued without one.
     if (
-        ai_role in ("presiding-judge", "judicial-bench", "full-courtroom")
+        ai_role in _JUDGE_ROLES
         and len(cited) == 0
         and len(re.split(r"\s+", user_text)) > 18
     ):
-        q = JUDGE_QUESTIONS[0](c, ctx)
+        q = _pick([JUDGE_QUESTIONS[0], JUDGE_QUESTIONS[6]], seed, 4)(c, ctx)
         questions_asked.append(q["label"])
         return {
-            "say": f"Counsel, you have made a submission of substance but I do not yet have the provision. {q['say']}",
+            "say": _speak(f"Counsel, you have made a submission of substance but I do not yet have the source of it. {q['say']}"),
             "uncertainty": None,
             "questions_asked": questions_asked,
             "covered_issue_ids": covered,
         }
 
-    # 4. The practitioner conceded a point: hold them to it.
+    # 5. The practitioner conceded a point: hold them to it.
     if conceded:
         move = (
             "I am grateful for the concession, and I will hold my learned friend to it."
@@ -745,7 +815,7 @@ def demo_turn(
         q = OPPOSING_MOVES[1](c, ctx, seed) if ai_role == "opposing-counsel" else JUDGE_QUESTIONS[3](c, ctx)
         questions_asked.append(q["label"])
         return {
-            "say": f"{move} {q['say']}",
+            "say": _speak(f"{move} {q['say']}"),
             "uncertainty": None,
             "questions_asked": questions_asked,
             "covered_issue_ids": covered,
@@ -761,7 +831,7 @@ def demo_turn(
             else "Counsel, the bench is being asked to accept a conclusion without the route to it."
         )
         return {
-            "say": f"{opener} {q['say']}",
+            "say": _speak(f"{opener} {q['say']}"),
             "uncertainty": None,
             "questions_asked": questions_asked,
             "covered_issue_ids": covered,
@@ -772,7 +842,7 @@ def demo_turn(
         q = OPPOSING_MOVES[4](c, ctx, seed)
         questions_asked.append(q["label"])
         return {
-            "say": q["say"],
+            "say": _speak(q["say"]),
             "uncertainty": None,
             "questions_asked": questions_asked,
             "covered_issue_ids": covered,
@@ -787,7 +857,7 @@ def demo_turn(
         opp = _pick(opposing_bank, seed, 6)(c, ctx, seed)
         questions_asked.extend([judge_q["label"], opp["label"]])
         return {
-            "say": f"Bench: {judge_q['say']} Respondent's counsel: and for my part, {_lowercase_first(opp['say'])}",
+            "say": f"The Bench: {judge_q['say']} Opposing counsel: {opp['say']}",
             "uncertainty": None,
             "questions_asked": questions_asked,
             "covered_issue_ids": covered,

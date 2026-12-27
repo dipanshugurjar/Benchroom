@@ -1,0 +1,307 @@
+/* Benchroom — landing page motion and cursor interactions.
+ *
+ * Loaded only on the home page (see `pages/home.html`). This is additive on
+ * top of the generated `app.css`: it only adds namespaced `lp-` classes, so it
+ * never collides with the Tailwind build and never needs regenerating.
+ *
+ * Every effect here is decorative. It is switched off, or driven to its final
+ * state instantly, when the visitor prefers reduced motion or is on a coarse
+ * (touch) pointer — the markup alone still reads correctly without it.
+ */
+
+/* ------------------------------------------------------------------ */
+/* Cursor spotlight on surfaces                                        */
+/*                                                                     */
+/* Uses a child element rather than a pseudo-element so it composes with */
+/* the existing `sweep` / `sheen` / `linger-ring` pseudo-elements.      */
+/* ------------------------------------------------------------------ */
+
+.lp-spot {
+  position: relative;
+}
+
+.lp-glow {
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    26rem 26rem at var(--lp-mx, 50%) var(--lp-my, 0%),
+    color-mix(in oklab, var(--accent) 24%, transparent),
+    transparent 60%
+  );
+  transition: opacity 0.5s var(--ease-out-soft);
+}
+
+.lp-glow::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: radial-gradient(
+    20rem 20rem at var(--lp-mx, 50%) var(--lp-my, 0%),
+    color-mix(in oklab, var(--accent) 85%, transparent),
+    transparent 55%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+.lp-spot:hover .lp-glow {
+  opacity: 1;
+}
+
+/* ------------------------------------------------------------------ */
+/* 3D tilt                                                             */
+/* ------------------------------------------------------------------ */
+
+.lp-tilt {
+  transform-style: preserve-3d;
+  transition: transform 0.4s var(--ease-out-soft);
+  will-change: transform;
+}
+
+.lp-tilt > * {
+  transform: translateZ(0);
+}
+
+/* ------------------------------------------------------------------ */
+/* Magnetic buttons                                                    */
+/* ------------------------------------------------------------------ */
+
+.lp-magnetic {
+  will-change: transform;
+}
+
+/* ------------------------------------------------------------------ */
+/* Marquee band                                                        */
+/* ------------------------------------------------------------------ */
+
+.lp-band {
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+  padding-block: 1.35rem;
+}
+
+.lp-marquee {
+  position: relative;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 9%,
+    #000 91%,
+    transparent
+  );
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 9%,
+    #000 91%,
+    transparent
+  );
+}
+
+.lp-marquee__track {
+  display: flex;
+  width: max-content;
+  gap: 3rem;
+  animation: lpMarquee 40s linear infinite;
+}
+
+.lp-marquee:hover .lp-marquee__track {
+  animation-play-state: paused;
+}
+
+.lp-marquee__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+}
+
+.lp-marquee__dot {
+  width: 0.38rem;
+  height: 0.38rem;
+  border-radius: 9999px;
+  background: color-mix(in oklab, var(--accent) 80%, transparent);
+  box-shadow: 0 0 10px color-mix(in oklab, var(--accent) 60%, transparent);
+}
+
+@keyframes lpMarquee {
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Shimmering headline tail                                            */
+/* ------------------------------------------------------------------ */
+
+/* Two background layers on the text: a narrow light glint (layer 1) that
+ * sweeps across a static copy of the `.ink-gradient` ink fill (layer 2).
+ *
+ * `.ink-gradient` sets the `background` shorthand, so overriding any
+ * `background-*` longhand here would otherwise leave its gradient stretched
+ * and animating on engines that can't parse `color-mix()`. The whole rule is
+ * therefore gated behind the same `@supports` the design system uses, so
+ * unsupported engines simply keep the plain static gradient.
+ *
+ * The glint is fully off-canvas at both ends of the cycle and holds between
+ * passes, so the loop restarts invisibly — a seamless shine rather than the
+ * old whole-gradient slide that snapped back on every cycle. */
+@supports (color: color-mix(in lab, red, red)) {
+  .lp-shimmer {
+    background-image:
+      linear-gradient(
+        100deg,
+        transparent 46%,
+        rgb(255 255 255 / 0.7) 50%,
+        transparent 54%
+      ),
+      linear-gradient(
+        100deg,
+        var(--text-primary) 0%,
+        color-mix(in oklab, var(--accent) 70%, var(--text-primary)) 62%,
+        color-mix(in oklab, var(--accent) 94%, var(--text-primary)) 100%
+      );
+    background-size: 300% 100%, 100% 100%;
+    background-position: 100% 0, 0 0;
+    background-repeat: no-repeat;
+    animation: lpShimmer 5s linear infinite;
+  }
+}
+
+@keyframes lpShimmer {
+  0% {
+    background-position: 100% 0, 0 0;
+  }
+  62%,
+  100% {
+    background-position: 0% 0, 0 0;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Animated halo ring around the closing call to action                */
+/* ------------------------------------------------------------------ */
+
+@property --lp-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.lp-halo {
+  position: relative;
+  border-radius: 1.75rem;
+}
+
+.lp-halo::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  z-index: 0;
+  border-radius: inherit;
+  background: conic-gradient(
+    from var(--lp-angle, 0deg),
+    transparent 0turn,
+    color-mix(in oklab, var(--accent) 68%, transparent) 0.1turn,
+    transparent 0.26turn,
+    transparent 0.6turn,
+    color-mix(in oklab, var(--accent) 40%, transparent) 0.72turn,
+    transparent 0.88turn
+  );
+  filter: blur(8px);
+  opacity: 0.75;
+  animation: lpHalo 9s linear infinite;
+}
+
+.lp-halo > * {
+  position: relative;
+  z-index: 1;
+}
+
+@keyframes lpHalo {
+  to {
+    --lp-angle: 360deg;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Bignum stat                                                         */
+/* ------------------------------------------------------------------ */
+
+.lp-statnum {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+}
+
+.lp-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+}
+
+.lp-stats__item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.lp-bignum {
+  font-size: 2rem;
+  line-height: 1;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.lp-stats__label {
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: var(--text-tertiary);
+}
+
+@media (min-width: 640px) {
+  .lp-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1rem;
+  }
+
+  .lp-bignum {
+    font-size: 2.5rem;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Reduced motion: keep the layout, drop the movement                  */
+/* ------------------------------------------------------------------ */
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-glow {
+    display: none !important;
+  }
+
+  .lp-marquee__track,
+  .lp-shimmer,
+  .lp-halo::before {
+    animation: none !important;
+  }
+
+  .lp-tilt {
+    transform: none !important;
+    transition: none !important;
+  }
+}

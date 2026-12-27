@@ -12,9 +12,9 @@ Two paths, one contract:
 In both paths the overall score is the sum of the criteria that could be
 assessed, and the scorecard states explicitly which were not.
 
-Mirrors `src/lib/ai/evaluate.ts`. The demo-engine helpers it relied on
+Mirrors `src/lib/ai/evaluate.ts`. The demo-engine helpers it shares
 (`extract_provision_citations`, `case_provision_keys`, `coverage_for`) are
-reproduced here because the port has no separate demo-engine module.
+imported from `demo_engine` so the rubric and the demo engine cannot drift.
 """
 
 from __future__ import annotations
@@ -26,6 +26,7 @@ from typing import Any, Callable
 
 from ..domain import SCORECARD_DISCLAIMER, SCORING_CRITERIA, clamp
 from ..data import get_case
+from .demo_engine import case_provision_keys, coverage_for, extract_provision_citations
 from .provider import complete_chat, get_provider, parse_json_object
 from .prompts import build_evaluation_system_prompt, build_evaluation_user_prompt
 
@@ -143,88 +144,6 @@ def shared_terms(a: str, b: str) -> int:
     aw = {w for w in normalise(a).split(" ") if len(w) > 5}
     bw = {w for w in normalise(b).split(" ") if len(w) > 5}
     return sum(1 for w in aw if w in bw)
-
-
-# ------------------------------------------------------------------ #
-# Demo-engine helpers (ported from `src/lib/ai/demo-engine.ts`)       #
-# ------------------------------------------------------------------ #
-
-_STOP = {
-    "the", "a", "an", "and", "or", "of", "to", "in", "is", "are", "was", "were",
-    "be", "been", "that", "this", "it", "its", "as", "at", "by", "for", "from",
-    "with", "on", "not", "no", "but", "if", "then", "than", "so", "such", "which",
-    "who", "whom", "whose", "what", "when", "where", "how", "any", "all", "may",
-    "can", "will", "would", "should", "shall", "must", "have", "has", "had",
-    "there", "their", "they", "them", "his", "her", "our", "your", "my", "i",
-}
-
-
-def _de_normalise(s: str) -> str:
-    return re.sub(r"[^a-z0-9]+", " ", s.lower()).strip()
-
-
-def _keywords(s: str) -> list[str]:
-    return [w for w in _de_normalise(s).split(" ") if len(w) > 3 and w not in _STOP]
-
-
-_ARTICLE_CITE_RE = re.compile(r"\barticle\s+(\d{1,3}[a-z]?)\b", re.IGNORECASE)
-_SECTION_CITE_RE = re.compile(r"\bsections?\s+(\d{1,3}[a-z]?(?:\s*\(\s*\d+\s*\))?)", re.IGNORECASE)
-
-
-def extract_provision_citations(text: str) -> list[str]:
-    """Extracts Article and Section references from free text."""
-    found: dict[str, None] = {}
-    for m in _ARTICLE_CITE_RE.finditer(text):
-        found[f"Article {m.group(1)}"] = None
-    for m in _SECTION_CITE_RE.finditer(text):
-        found["Section " + re.sub(r"\s+", "", m.group(1))] = None
-    return list(found)
-
-
-_ARTICLE_KEY_RE = re.compile(r"\barticles?\s+([0-9]{1,3}[a-z]?)(?:\s*\(\s*\d+\s*\))?", re.IGNORECASE)
-_SECTION_KEY_RE = re.compile(r"\bsections?\s+([0-9]{1,3}[a-z]?(?:\s*\(\s*\d+\s*\))?)", re.IGNORECASE)
-
-
-def _provision_keys(label: str) -> list[str]:
-    out: dict[str, None] = {}
-    for m in _ARTICLE_KEY_RE.finditer(label):
-        out[f"Article {m.group(1)}"] = None
-    for m in _SECTION_KEY_RE.finditer(label):
-        out["Section " + re.sub(r"\s+", "", m.group(1))] = None
-    return list(out)
-
-
-def case_provision_keys(moot_case: dict[str, Any]) -> set[str]:
-    keys: set[str] = set()
-    for p in moot_case.get("provisions", []):
-        keys.update(_provision_keys(p["label"]))
-    for issue in moot_case.get("issues", []):
-        for p in issue.get("provisions", []):
-            keys.update(_provision_keys(p))
-    return keys
-
-
-def _issue_keyword_sets(moot_case: dict[str, Any]) -> list[tuple[str, set[str]]]:
-    out: list[tuple[str, set[str]]] = []
-    for issue in moot_case.get("issues", []):
-        ws: set[str] = set(_keywords(issue["text"]))
-        for p in issue.get("provisions", []):
-            ws.update(_keywords(p))
-        out.append((issue["id"], ws))
-    return out
-
-
-def coverage_for(moot_case: dict[str, Any], text: str) -> list[str]:
-    user_words = set(_keywords(text))
-    hits: list[str] = []
-    for issue_id, ws in _issue_keyword_sets(moot_case):
-        if not ws:
-            continue
-        overlap = sum(1 for w in user_words if w in ws)
-        # Two substantive terms on the correct issue is enough to count as engaged.
-        if overlap >= 2:
-            hits.append(issue_id)
-    return hits
 
 
 # ------------------------------------------------------------------ #

@@ -103,7 +103,7 @@ class LiveSelf(LiveSeat):
 
 class LiveSignal(LiveSeat):
     toId: Optional[str] = None
-    kind: Literal["offer", "answer", "ice", "bye"]
+    kind: Literal["offer", "answer", "ice", "bye", "renegotiate"]
     payload: Any = None
 
 

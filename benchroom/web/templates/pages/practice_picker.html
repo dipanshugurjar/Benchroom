@@ -1,15 +1,21 @@
 {% extends "site.html" %}
-{% from "partials/ui.html" import btn, badge_cls, card_cls, eyebrow_cls, field_cls %}
+{% from "partials/ui.html" import btn, badge_cls, eyebrow_cls, field_cls %}
 
 {# Step 1 of the journey: choose the case you want to argue.
    Ported from `src/components/practice/CasePicker.tsx`. The list is rendered
-   on the server so it works without JavaScript; practice.js upgrades it into
-   the debounced /api/cases search the client component used. #}
+   on the server, so it works without JavaScript; practice.js upgrades it into
+   instant client-side search + category filtering over the same rows. #}
 
 {% block title %}Practice · Benchroom{% endblock %}
 {% block description %}Choose a landmark Indian judgment to argue in the Benchroom courtroom, then set up your session.{% endblock %}
 
+{% block head %}
+<link rel="stylesheet" href="/static/practice.css" />
+{% endblock %}
+
 {% block content %}
+
+{% set categories = cases|map(attribute='primaryCategory')|unique|list|sort %}
 
 <div class="mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 sm:py-14" data-picker-root>
   <div class="reveal flex flex-col gap-3" data-reveal data-variant="up">
@@ -26,8 +32,16 @@
   <div class="reveal relative mt-7" data-reveal data-variant="up" style="transition-delay: 90ms">
     {{ icon('search', 'pointer-events-none absolute left-3.5 top-1/2 size-[17px] -translate-y-1/2 text-tertiary') }}
     <input type="search" data-picker-search value="" autocomplete="off"
-           placeholder="Search cases" aria-label="Search cases"
+           placeholder="Search by case, citation or area" aria-label="Search cases"
            class="{{ field_cls('pl-10') }}" />
+  </div>
+
+  <div class="reveal mt-4 flex flex-wrap gap-2" role="group" aria-label="Filter by practice area"
+       data-reveal data-variant="up" style="transition-delay: 130ms">
+    <button type="button" class="pr-chip" data-picker-chip data-category="" aria-pressed="true">All areas</button>
+    {% for category in categories %}
+    <button type="button" class="pr-chip" data-picker-chip data-category="{{ category }}" aria-pressed="false">{{ category }}</button>
+    {% endfor %}
   </div>
 
   <div class="mt-5 flex flex-col gap-2.5">
@@ -36,13 +50,20 @@
     <div class="flex flex-col gap-2.5" data-picker-rows>
       {% for c in cases %}
       <a href="/practice?case={{ c.slug }}"
-         class="glass group flex items-center gap-4 rounded-2xl p-4 transition-colors duration-200 sm:p-5 hover:bg-[var(--surface-glass-strong)]">
+         data-picker-row
+         data-category="{{ c.primaryCategory }}"
+         data-search="{{ (c.shortTitle ~ ' ' ~ c.title ~ ' ' ~ c.citation ~ ' ' ~ c.primaryCategory ~ ' ' ~ c.year)|lower }}"
+         class="pr-row glass group flex items-center gap-4 rounded-2xl p-4 transition-colors duration-200 sm:p-5 hover:bg-[var(--surface-glass-strong)]">
+        <span class="pr-row__tile" aria-hidden="true">{{ icon('scales', 'size-[19px]') }}</span>
         <div class="min-w-0 flex-1">
           <p class="truncate text-[0.95rem] font-semibold tracking-[-0.02em] text-primary">{{ c.shortTitle }}</p>
           <p class="mt-0.5 truncate text-[0.76rem] text-tertiary">{{ c.citation }} · {{ c.primaryCategory }}</p>
           <div class="mt-2 flex flex-wrap items-center gap-2">
             <span class="{{ badge_cls() }}">{{ c.year }}</span>
             <span class="{{ badge_cls(c.difficulty|tone) }}">{{ c.difficulty }}</span>
+            {% if c.verification.status == 'verified' %}
+            <span class="{{ badge_cls('positive') }}">{{ icon('check', 'size-3') }} Verified</span>
+            {% endif %}
           </div>
         </div>
         {{ icon('arrow-right', 'size-4 shrink-0 text-tertiary transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-secondary') }}
@@ -50,25 +71,15 @@
       {% endfor %}
     </div>
 
-    {# Loading — shown by practice.js while a search is in flight. #}
-    <div class="hidden flex-col gap-2.5" data-picker-loading>
-      {% for _ in range(5) %}
-      <div class="{{ card_cls(extra='flex flex-col gap-3') }}">
-        <div class="animate-shimmer h-5 w-2/3 rounded-xl bg-[linear-gradient(90deg,var(--surface-sunken),var(--hairline),var(--surface-sunken))]"></div>
-        <div class="animate-shimmer h-4 w-1/3 rounded-xl bg-[linear-gradient(90deg,var(--surface-sunken),var(--hairline),var(--surface-sunken))]"></div>
-      </div>
-      {% endfor %}
-    </div>
-
-    {# Empty state — shown by practice.js when a search matches nothing. #}
+    {# Empty state — shown by practice.js when the search + filters match nothing. #}
     <div class="hidden" data-picker-empty>
       <div class="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-hairline px-6 py-12 text-center">
         <h3 class="text-[1rem] font-semibold text-primary">No cases match</h3>
         <p class="max-w-md text-[0.875rem] leading-relaxed text-secondary">
-          Try a different search term, or browse the full Case Library.
+          Try a different search term or practice area, or browse the full Case Library.
         </p>
         <div class="mt-1">
-          <button type="button" data-picker-clear class="{{ btn('secondary', 'md') }}">Clear search</button>
+          <button type="button" data-picker-clear class="{{ btn('secondary', 'md') }}">Clear filters</button>
         </div>
       </div>
     </div>

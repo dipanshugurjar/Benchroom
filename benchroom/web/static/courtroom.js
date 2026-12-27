@@ -276,6 +276,7 @@
       voiceUnsupported: false,
       cameraUnsupported: false,
       transcriptOpen: false,
+      briefOpen: false,
       drawer: null,
       cameraOn: Boolean(wantsCamera && config.cameraEnabled),
       speechSpeed: "natural",
@@ -362,6 +363,11 @@
     var transcriptBody = qs("[data-transcript-body]", root);
     var modalBackdrop = qs("[data-modal-backdrop]", root);
     var modalClose = qs("[data-modal-close]", root);
+
+    var briefModal = qs("[data-brief-modal]", root);
+    var briefBackdrop = qs("[data-brief-backdrop]", root);
+    var briefOpenBtn = qs("[data-brief-open]", root);
+    var briefCloseBtns = qsa("[data-brief-close]", root);
 
     /* ------------------------------------------------------------------ */
     /* Small display toggles                                               */
@@ -1398,6 +1404,18 @@
       if (open) renderTranscriptBody();
     }
 
+    /* The Courtroom brief greets counsel on entry and can be reopened at any
+       time. While it is open the clock does not run and, in voice mode, the
+       microphone does not start — counsel reads first, then takes the floor. */
+    function setBriefOpen(open) {
+      if (!briefModal) return;
+      var openCls = briefModal.getAttribute("data-open-class");
+      var closedCls = briefModal.getAttribute("data-closed-class");
+      briefModal.className = open ? openCls : closedCls;
+      stateApp.briefOpen = open;
+      if (!open) maybeAutoStart();
+    }
+
     /* ------------------------------------------------------------------ */
     /* Render                                                              */
     /* ------------------------------------------------------------------ */
@@ -1683,6 +1701,21 @@
       });
     }
     if (takeNotesBtn) takeNotesBtn.addEventListener("click", takeNotes);
+    if (briefOpenBtn) {
+      briefOpenBtn.addEventListener("click", function () {
+        setBriefOpen(true);
+      });
+    }
+    briefCloseBtns.forEach(function (button) {
+      button.addEventListener("click", function () {
+        setBriefOpen(false);
+      });
+    });
+    if (briefBackdrop) {
+      briefBackdrop.addEventListener("click", function () {
+        setBriefOpen(false);
+      });
+    }
     if (viewTranscriptBtn) {
       viewTranscriptBtn.addEventListener("click", function () {
         setTranscriptOpen(true);
@@ -1717,7 +1750,8 @@
     });
     document.addEventListener("keydown", function (event) {
       if (event.key !== "Escape") return;
-      if (stateApp.transcriptOpen) setTranscriptOpen(false);
+      if (stateApp.briefOpen) setBriefOpen(false);
+      else if (stateApp.transcriptOpen) setTranscriptOpen(false);
       else if (stateApp.drawer) setDrawer(null);
     });
 
@@ -1771,16 +1805,21 @@
     }, 1000);
 
     /* Voice mode is hands-free: the microphone and the clock start the moment
-       the courtroom opens, so nothing has to be pressed mid-argument. */
-    if (isVoice && voiceSupportedFlag && !stateApp.ended && !autoStartedRef) {
-      autoStartedRef = true;
-      begin();
+       counsel dismisses the brief, so nothing has to be pressed mid-argument. */
+    function maybeAutoStart() {
+      if (isVoice && voiceSupportedFlag && !stateApp.ended && !autoStartedRef && !stateApp.briefOpen) {
+        autoStartedRef = true;
+        begin();
+      }
     }
 
     /* Initial paint. */
     if (stateApp.cameraOn) startCamera();
     setDrawer(null);
     update();
+
+    /* Counsel reads the brief before the clock or the microphone begins. */
+    setBriefOpen(true);
   }
 
   if (document.readyState === "loading") {

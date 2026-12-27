@@ -11,9 +11,14 @@
 {% block title %}{{ data.shortTitle }} · Benchroom{% endblock %}
 {% block description %}Set up your Benchroom courtroom session for {{ data.shortTitle }}: choose your role, the AI you argue against, difficulty, practice mode and duration.{% endblock %}
 
-{% macro section_heading(title, description) -%}
-<div class="flex flex-col gap-3">
-  <div class="flex flex-col gap-3">
+{% block head %}
+<link rel="stylesheet" href="/static/practice.css" />
+{% endblock %}
+
+{% macro step_heading(number, title, description) -%}
+<div class="flex gap-4">
+  <span class="pr-step-index" aria-hidden="true">{{ '%02d'|format(number) }}</span>
+  <div class="flex flex-col gap-2">
     <h2 class="max-w-2xl text-balance text-[1.6rem] font-semibold leading-[1.15] text-primary sm:text-[2rem]">{{ title }}</h2>
     {% if description %}<p class="max-w-2xl text-pretty text-[0.95rem] leading-relaxed text-secondary">{{ description }}</p>{% endif %}
   </div>
@@ -53,9 +58,9 @@
 } %}
 {% set AI_ROLE_DESCRIPTIONS = {
   'opposing-counsel': "A senior counsel on the other side who puts the counter-case and presses you on authority.",
-  'presiding-judge': "A single judge who tests each proposition and asks which provision applies.",
-  'judicial-bench': "A bench that questions you from more than one direction.",
-  'full-courtroom': "Bench and opposing counsel together, in a single running exchange."
+  'presiding-judge': "A single judge who interrupts, asks direct questions, pins you to the question and demands the provision or authority behind every claim.",
+  'judicial-bench': "A bench that questions you from more than one direction, interrupts when you wander, and insists on the source of what you submit.",
+  'full-courtroom': "A presiding judge, a broad bench and opposing counsel at the bar — the whole courtroom, in a single running exchange."
 } %}
 {% set DIFFICULTY_DESCRIPTIONS = {
   'Beginner': "Direct questions, generous time, and the engine explains its objections.",
@@ -80,236 +85,245 @@
 
 {% block content %}
 
-<div class="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6 sm:py-14" data-practice-root>
+<div class="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 sm:py-14" data-practice-root>
   <nav aria-label="Breadcrumb" class="text-[0.8rem]">
     <a href="/practice" class="text-tertiary transition-colors hover:text-secondary">Practice</a>
     <span class="mx-2 text-tertiary">/</span>
     <span class="text-secondary">{{ data.shortTitle }}</span>
   </nav>
 
-  <header class="reveal mt-6 flex flex-col gap-3" data-reveal data-variant="up">
-    <p class="{{ eyebrow_cls() }}">Courtroom setup</p>
-    <h1 class="text-balance text-[1.9rem] font-semibold leading-[1.12] tracking-[-0.035em] text-primary sm:text-[2.3rem]">
-      {{ data.shortTitle }}
-    </h1>
-    <div class="flex flex-wrap items-center gap-2">
-      <span class="{{ badge_cls() }}">{{ data.year }}</span>
-      <span class="{{ badge_cls('accent') }}">{{ data.primaryCategory }}</span>
-      <span class="{{ badge_cls(data.difficulty|tone) }}">{{ data.difficulty }}</span>
+  {# Case dossier --------------------------------------------------- #}
+  <header class="pr-hero reveal mt-6" data-reveal data-variant="up">
+    <div class="flex flex-col gap-3">
+      <p class="{{ eyebrow_cls() }}">Courtroom setup</p>
+      <h1 class="text-balance text-[1.9rem] font-semibold leading-[1.12] tracking-[-0.035em] text-primary sm:text-[2.3rem]">
+        {{ data.shortTitle }}
+      </h1>
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="{{ badge_cls() }}">{{ data.year }}</span>
+        <span class="{{ badge_cls('accent') }}">{{ data.primaryCategory }}</span>
+        <span class="{{ badge_cls(data.difficulty|tone) }}">{{ data.difficulty }}</span>
+      </div>
+      <p class="text-[0.83rem] text-tertiary">
+        {{ data.citation }} · {{ data.court }} ·
+        <a href="/cases/{{ data.slug }}" class="font-medium text-secondary underline decoration-[var(--hairline-strong)] underline-offset-4 transition-colors hover:text-primary">Review the case file</a>
+      </p>
     </div>
-    <p class="text-[0.83rem] text-tertiary">
-      {{ data.citation }} · {{ data.court }} ·
-      <a href="/cases/{{ data.slug }}" class="font-medium text-secondary underline decoration-[var(--hairline-strong)] underline-offset-4 transition-colors hover:text-primary">Review the case file</a>
-    </p>
+
+    <div class="pr-brief">
+      <p class="{{ eyebrow_cls() }}">What you'll argue</p>
+      <ul class="pr-brief__list">
+        {% for issue in data.issues %}
+        <li class="pr-brief__item">
+          <span class="pr-brief__bullet" aria-hidden="true"></span>
+          <span>{{ issue.text }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      <p class="text-[0.8rem] text-tertiary">{{ data.provisions|length|pluralise('provision') }} in the file</p>
+    </div>
   </header>
 
-  <div class="mt-10 flex flex-col gap-10">
-    {# Role ------------------------------------------------------------- #}
-    <section class="reveal flex flex-col gap-4" data-reveal data-variant="up">
-      {{ section_heading("Choose your role", "Only the roles that arise on the facts of this case are offered.") }}
-      <fieldset class="flex flex-col gap-3" data-choice-group="role">
-        <legend class="flex flex-col gap-1">
-          <span class="text-[0.82rem] font-medium text-primary">Your role</span>
-        </legend>
-        <div class="grid gap-2.5 grid-cols-1 sm:grid-cols-2">
-          {% for role in data['roles'] %}
-          {{ choice_option("user-role", role, ROLE_LABELS[role], ROLE_DESCRIPTIONS[role], None, role == init_role) }}
-          {% endfor %}
-        </div>
-      </fieldset>
-    </section>
-
-    <div class="h-px w-full bg-[var(--hairline)]"></div>
-
-    {# AI role --------------------------------------------------------- #}
-    <section class="reveal flex flex-col gap-4" data-reveal data-variant="up">
-      {{ section_heading("Choose the AI role", "This sets who you are arguing against, and how the questions are framed.") }}
-      <fieldset class="flex flex-col gap-3" data-choice-group="ai">
-        <legend class="flex flex-col gap-1">
-          <span class="text-[0.82rem] font-medium text-primary">AI role</span>
-        </legend>
-        <div class="grid gap-2.5 grid-cols-1 sm:grid-cols-2">
-          {% for aiRole in AI_ROLES %}
-          {{ choice_option("ai-role", aiRole, AI_ROLE_LABELS[aiRole], AI_ROLE_DESCRIPTIONS[aiRole], None, aiRole == defaults.aiRole) }}
-          {% endfor %}
-        </div>
-      </fieldset>
-    </section>
-
-    <div class="h-px w-full bg-[var(--hairline)]"></div>
-
-    {# Difficulty ------------------------------------------------------ #}
-    <section class="reveal flex flex-col gap-4" data-reveal data-variant="up">
-      {{ section_heading("Choose difficulty", "Difficulty changes the complexity of the questions, objections and counterarguments.") }}
-      <fieldset class="flex flex-col gap-3" data-choice-group="difficulty">
-        <legend class="flex flex-col gap-1">
-          <span class="text-[0.82rem] font-medium text-primary">Difficulty</span>
-        </legend>
-        <div class="grid gap-2.5 grid-cols-1 sm:grid-cols-2">
-          {% for d in DIFFICULTIES %}
-          {{ choice_option("difficulty", d, d, DIFFICULTY_DESCRIPTIONS[d], None, d == defaults.difficulty) }}
-          {% endfor %}
-        </div>
-      </fieldset>
-    </section>
-
-    <div class="h-px w-full bg-[var(--hairline)]"></div>
-
-    {# Mode ------------------------------------------------------------ #}
-    <section class="reveal flex flex-col gap-4" data-reveal data-variant="up">
-      {{ section_heading("Choose practice mode", "You can always type instead of speaking, whatever you choose here.") }}
-      <fieldset class="flex flex-col gap-3" data-choice-group="mode">
-        <legend class="flex flex-col gap-1">
-          <span class="text-[0.82rem] font-medium text-primary">Practice mode</span>
-        </legend>
-        <div class="grid gap-2.5 grid-cols-1 sm:grid-cols-2">
-          {{ choice_option("mode", "text", MODE_LABELS.text, MODE_DESCRIPTIONS.text, None, defaults.mode == "text") }}
-          {{ choice_option("mode", "voice", MODE_LABELS.voice, MODE_DESCRIPTIONS.voice, None, defaults.mode == "voice") }}
-          {{ choice_option("mode", "voice-camera", MODE_LABELS['voice-camera'], MODE_DESCRIPTIONS['voice-camera'], None, defaults.mode == "voice-camera") }}
-        </div>
-      </fieldset>
-      <div class="hidden" data-voice-notice>
-        <div class="{{ notice_cls('caution') }}">
-          <span class="mt-0.5 shrink-0">{{ icon('mic', 'size-4') }}</span>
-          <span class="text-pretty">This browser does not support the Web Speech API, so voice modes are unavailable. Text Chat works fully, and a Chromium-based browser or Safari will enable voice.</span>
-        </div>
-      </div>
-    </section>
-
-    <div class="h-px w-full bg-[var(--hairline)]"></div>
-
-    {# Duration -------------------------------------------------------- #}
-    <section class="reveal flex flex-col gap-4" data-reveal data-variant="up">
-      {{ section_heading("Choose duration", "The timer runs in the courtroom and ends the session when it elapses.") }}
-      <fieldset class="flex flex-col gap-3" data-choice-group="duration">
-        <legend class="flex flex-col gap-1">
-          <span class="text-[0.82rem] font-medium text-primary">Session length</span>
-        </legend>
-        <div class="grid gap-2.5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
-          {{ choice_option("duration", "5", "5 minutes", None, "Short", false) }}
-          {{ choice_option("duration", "10", "10 minutes", None, "Standard", true) }}
-          {{ choice_option("duration", "15", "15 minutes", None, "Extended", false) }}
-          {{ choice_option("duration", "30", "30 minutes", None, "Full", false) }}
-          {{ choice_option("duration", "0", "Unlimited", None, "Open", false) }}
-        </div>
-      </fieldset>
-    </section>
-
-    <div class="h-px w-full bg-[var(--hairline)]"></div>
-
-    {# Practice conditions --------------------------------------------- #}
-    <section class="reveal flex flex-col gap-5" data-reveal data-variant="up">
-      {{ section_heading("Practice conditions", None) }}
-
-      <div class="flex items-start justify-between gap-4">
-        <div class="flex flex-col gap-1">
-          <label for="hide-judgment" class="text-[0.875rem] font-medium text-primary">Hide the judgment while I practise</label>
-          <p class="max-w-md text-[0.8rem] leading-relaxed text-tertiary">
-            The decision and reasoning are withheld from the AI and from your notes, so you argue from the facts and issues. Recommended for scored practice.
-          </p>
-        </div>
-        <button id="hide-judgment" type="button" role="switch" aria-checked="{{ 'true' if defaults.hideJudgment else 'false' }}"
-                aria-label="Hide the judgment while I practise" data-switch="hideJudgment"
-                data-active-class="relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-300 ease-[var(--ease-out-soft)] disabled:opacity-50 border-transparent bg-[var(--accent)]"
-                data-idle-class="relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-300 ease-[var(--ease-out-soft)] disabled:opacity-50 border-hairline bg-[var(--surface-sunken)]"
-                class="relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-300 ease-[var(--ease-out-soft)] disabled:opacity-50 {{ 'border-transparent bg-[var(--accent)]' if defaults.hideJudgment else 'border-hairline bg-[var(--surface-sunken)]' }}">
-          <span data-switch-knob class="absolute size-4 rounded-full bg-white shadow-sm transition-transform duration-300 ease-[var(--ease-out-soft)] {{ 'translate-x-[1.4rem]' if defaults.hideJudgment else 'translate-x-[0.2rem]' }}"></span>
-        </button>
-      </div>
-
-      <div class="hidden flex-col gap-5" data-camera-conditions>
-        <div class="flex items-start justify-between gap-4">
-          <div class="flex flex-col gap-1">
-            <label for="camera-enabled" class="text-[0.875rem] font-medium text-primary">Enable camera on entry</label>
-            <p class="max-w-md text-[0.8rem] leading-relaxed text-tertiary">
-              The camera is off until you allow it. Video is processed in your browser and never leaves your device.
-            </p>
+  <div class="pr-layout mt-10">
+    {# Steps --------------------------------------------------------- #}
+    <div class="pr-stack">
+      {# Role ------------------------------------------------------- #}
+      <section class="reveal flex flex-col gap-4" data-reveal data-variant="up">
+        {{ step_heading(1, "Choose your role", "Only the roles that arise on the facts of this case are offered.") }}
+        <fieldset class="flex flex-col gap-3" data-choice-group="role">
+          <legend class="sr-only">Your role</legend>
+          <div class="grid gap-2.5 grid-cols-1 sm:grid-cols-2">
+            {% for role in data['roles'] %}
+            {{ choice_option("user-role", role, ROLE_LABELS[role], ROLE_DESCRIPTIONS[role], None, role == init_role) }}
+            {% endfor %}
           </div>
-          <button id="camera-enabled" type="button" role="switch" aria-checked="false"
-                  aria-label="Enable camera on entry" data-switch="cameraEnabled"
-                  data-active-class="relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-300 ease-[var(--ease-out-soft)] disabled:opacity-50 border-transparent bg-[var(--accent)]"
-                  data-idle-class="relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-300 ease-[var(--ease-out-soft)] disabled:opacity-50 border-hairline bg-[var(--surface-sunken)]"
-                  class="relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-300 ease-[var(--ease-out-soft)] disabled:opacity-50 border-hairline bg-[var(--surface-sunken)]">
-            <span data-switch-knob class="absolute size-4 rounded-full bg-white shadow-sm transition-transform duration-300 ease-[var(--ease-out-soft)] translate-x-[0.2rem]"></span>
-          </button>
+        </fieldset>
+      </section>
+
+      <div class="h-px w-full bg-[var(--hairline)]"></div>
+
+      {# AI role ---------------------------------------------------- #}
+      <section class="reveal flex flex-col gap-4" data-reveal data-variant="up">
+        {{ step_heading(2, "Choose the AI role", "This sets who you are arguing against, and how the questions are framed.") }}
+        <fieldset class="flex flex-col gap-3" data-choice-group="ai">
+          <legend class="sr-only">AI role</legend>
+          <div class="grid gap-2.5 grid-cols-1 sm:grid-cols-2">
+            {% for aiRole in AI_ROLES %}
+            {{ choice_option("ai-role", aiRole, AI_ROLE_LABELS[aiRole], AI_ROLE_DESCRIPTIONS[aiRole], None, aiRole == defaults.aiRole) }}
+            {% endfor %}
+          </div>
+        </fieldset>
+      </section>
+
+      <div class="h-px w-full bg-[var(--hairline)]"></div>
+
+      {# Difficulty ------------------------------------------------- #}
+      <section class="reveal flex flex-col gap-4" data-reveal data-variant="up">
+        {{ step_heading(3, "Choose difficulty", "Difficulty changes the complexity of the questions, objections and counterarguments.") }}
+        <fieldset class="flex flex-col gap-3" data-choice-group="difficulty">
+          <legend class="sr-only">Difficulty</legend>
+          <div class="grid gap-2.5 grid-cols-1 sm:grid-cols-2">
+            {% for d in DIFFICULTIES %}
+            {{ choice_option("difficulty", d, d, DIFFICULTY_DESCRIPTIONS[d], None, d == defaults.difficulty) }}
+            {% endfor %}
+          </div>
+        </fieldset>
+      </section>
+
+      <div class="h-px w-full bg-[var(--hairline)]"></div>
+
+      {# Mode ------------------------------------------------------- #}
+      <section class="reveal flex flex-col gap-4" data-reveal data-variant="up">
+        {{ step_heading(4, "Choose practice mode", "You can always type instead of speaking, whatever you choose here.") }}
+        <fieldset class="flex flex-col gap-3" data-choice-group="mode">
+          <legend class="sr-only">Practice mode</legend>
+          <div class="grid gap-2.5 grid-cols-1 sm:grid-cols-2">
+            {{ choice_option("mode", "text", MODE_LABELS.text, MODE_DESCRIPTIONS.text, None, defaults.mode == "text") }}
+            {{ choice_option("mode", "voice", MODE_LABELS.voice, MODE_DESCRIPTIONS.voice, None, defaults.mode == "voice") }}
+            {{ choice_option("mode", "voice-camera", MODE_LABELS['voice-camera'], MODE_DESCRIPTIONS['voice-camera'], None, defaults.mode == "voice-camera") }}
+          </div>
+        </fieldset>
+        <div class="hidden" data-voice-notice>
+          <div class="{{ notice_cls('caution') }}">
+            <span class="mt-0.5 shrink-0">{{ icon('mic', 'size-4') }}</span>
+            <span class="text-pretty">This browser does not support the Web Speech API, so voice modes are unavailable. Text Chat works fully, and a Chromium-based browser or Safari will enable voice.</span>
+          </div>
         </div>
+      </section>
+
+      <div class="h-px w-full bg-[var(--hairline)]"></div>
+
+      {# Duration --------------------------------------------------- #}
+      <section class="reveal flex flex-col gap-4" data-reveal data-variant="up">
+        {{ step_heading(5, "Choose duration", "The timer runs in the courtroom and ends the session when it elapses.") }}
+        <fieldset class="flex flex-col gap-3" data-choice-group="duration">
+          <legend class="sr-only">Session length</legend>
+          <div class="grid gap-2.5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+            {{ choice_option("duration", "5", "5 minutes", None, "Short", false) }}
+            {{ choice_option("duration", "10", "10 minutes", None, "Standard", true) }}
+            {{ choice_option("duration", "15", "15 minutes", None, "Extended", false) }}
+            {{ choice_option("duration", "30", "30 minutes", None, "Full", false) }}
+            {{ choice_option("duration", "0", "Unlimited", None, "Open", false) }}
+          </div>
+        </fieldset>
+      </section>
+
+      <div class="h-px w-full bg-[var(--hairline)]"></div>
+
+      {# Practice conditions ---------------------------------------- #}
+      <section class="reveal flex flex-col gap-5" data-reveal data-variant="up">
+        {{ step_heading(6, "Practice conditions", None) }}
 
         <div class="flex items-start justify-between gap-4">
           <div class="flex flex-col gap-1">
-            <label for="recording-consent" class="text-[0.875rem] font-medium text-primary">Record this session's audio and video</label>
+            <label for="hide-judgment" class="text-[0.875rem] font-medium text-primary">Hide the judgment while I practise</label>
             <p class="max-w-md text-[0.8rem] leading-relaxed text-tertiary">
-              Off by default. If you turn this on you are explicitly consenting to Benchroom storing the media from this session. You can delete it afterwards from your account.
+              The decision and reasoning are withheld from the AI and from your notes, so you argue from the facts and issues. Recommended for scored practice.
             </p>
           </div>
-          <button id="recording-consent" type="button" role="switch" aria-checked="false"
-                  aria-label="Record this session's audio and video" data-switch="recordingConsent"
+          <button id="hide-judgment" type="button" role="switch" aria-checked="{{ 'true' if defaults.hideJudgment else 'false' }}"
+                  aria-label="Hide the judgment while I practise" data-switch="hideJudgment"
                   data-active-class="relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-300 ease-[var(--ease-out-soft)] disabled:opacity-50 border-transparent bg-[var(--accent)]"
                   data-idle-class="relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-300 ease-[var(--ease-out-soft)] disabled:opacity-50 border-hairline bg-[var(--surface-sunken)]"
-                  class="relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-300 ease-[var(--ease-out-soft)] disabled:opacity-50 border-hairline bg-[var(--surface-sunken)]">
-            <span data-switch-knob class="absolute size-4 rounded-full bg-white shadow-sm transition-transform duration-300 ease-[var(--ease-out-soft)] translate-x-[0.2rem]"></span>
+                  class="relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-300 ease-[var(--ease-out-soft)] disabled:opacity-50 {{ 'border-transparent bg-[var(--accent)]' if defaults.hideJudgment else 'border-hairline bg-[var(--surface-sunken)]' }}">
+            <span data-switch-knob class="absolute size-4 rounded-full bg-white shadow-sm transition-transform duration-300 ease-[var(--ease-out-soft)] {{ 'translate-x-[1.4rem]' if defaults.hideJudgment else 'translate-x-[0.2rem]' }}"></span>
           </button>
         </div>
-      </div>
-    </section>
-  </div>
 
-  {# Summary and entry -------------------------------------------------- #}
-  <div class="reveal mt-10" data-reveal data-variant="scale">
-    <div class="{{ card_cls(strong=True, extra='flex flex-col gap-5') }}">
-      <div class="hidden" data-practice-error>
-        <div class="{{ notice_cls('critical') }}"><span class="text-pretty" data-practice-error-text></span></div>
-      </div>
+        <div class="hidden flex-col gap-5" data-camera-conditions>
+          <div class="flex items-start justify-between gap-4">
+            <div class="flex flex-col gap-1">
+              <label for="camera-enabled" class="text-[0.875rem] font-medium text-primary">Enable camera on entry</label>
+              <p class="max-w-md text-[0.8rem] leading-relaxed text-tertiary">
+                The camera is off until you allow it. Video is processed in your browser and never leaves your device.
+              </p>
+            </div>
+            <button id="camera-enabled" type="button" role="switch" aria-checked="false"
+                    aria-label="Enable camera on entry" data-switch="cameraEnabled"
+                    data-active-class="relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-300 ease-[var(--ease-out-soft)] disabled:opacity-50 border-transparent bg-[var(--accent)]"
+                    data-idle-class="relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-300 ease-[var(--ease-out-soft)] disabled:opacity-50 border-hairline bg-[var(--surface-sunken)]"
+                    class="relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-300 ease-[var(--ease-out-soft)] disabled:opacity-50 border-hairline bg-[var(--surface-sunken)]">
+              <span data-switch-knob class="absolute size-4 rounded-full bg-white shadow-sm transition-transform duration-300 ease-[var(--ease-out-soft)] translate-x-[0.2rem]"></span>
+            </button>
+          </div>
 
-      <div class="flex flex-col gap-3">
-        <p class="{{ eyebrow_cls() }}">Your session</p>
-        <p class="text-[0.95rem] leading-relaxed text-primary" data-summary-sentence>
-          You appear as <strong class="font-semibold">{{ ROLE_LABELS[init_role] }}</strong> before
-          <strong class="font-semibold">{{ AI_ROLE_LABELS[defaults.aiRole] }}</strong> at
-          <strong class="font-semibold">{{ defaults.difficulty }}</strong> difficulty, in
-          <strong class="font-semibold">{{ MODE_LABELS[defaults.mode] }}</strong>, for
-          <strong class="font-semibold">10 minutes</strong>.
-        </p>
-        <ul class="flex flex-wrap gap-x-5 gap-y-2 text-[0.8rem] text-secondary" data-summary-list>
-          <li class="inline-flex items-center gap-2{{ ' hidden' if defaults.mode != 'text' }}" data-summary-item="typed">
-            {{ icon('transcript', 'size-4 text-tertiary') }}
-            Typed submissions
-          </li>
-          <li class="inline-flex items-center gap-2{{ ' hidden' if defaults.mode == 'text' }}" data-summary-item="spoken">
-            {{ icon('mic', 'size-4 text-tertiary') }}
-            Spoken submissions with live transcript
-          </li>
-          <li class="inline-flex items-center gap-2 hidden" data-summary-item="camera">
-            {{ icon('camera', 'size-4 text-tertiary') }}
-            Optional camera self-view
-          </li>
-          <li class="inline-flex items-center gap-2{{ ' hidden' if not defaults.hideJudgment }}" data-summary-item="judgment-hidden">
-            {{ icon('shield', 'size-4 text-tertiary') }}
-            Judgment hidden
-          </li>
-          <li class="inline-flex items-center gap-2{{ ' hidden' if defaults.hideJudgment }}" data-summary-item="judgment-visible">
-            {{ icon('sparkle', 'size-4 text-tertiary') }}
-            Judgment visible
-          </li>
-        </ul>
-      </div>
-
-      {% if not signed_in %}
-      <div class="{{ notice_cls('neutral') }}">
-        <span class="mt-0.5 shrink-0">{{ icon('shield', 'size-4') }}</span>
-        <span class="text-pretty">You are practising as a guest. This session works fully, but the transcript and scorecard stay in this browser and are not saved to an account.
-          <a href="/signin?next={{ ('/practice?case=' ~ data.slug)|urlencode }}" class="font-medium underline decoration-[var(--hairline-strong)] underline-offset-4">Sign in</a>
-          to keep your history.</span>
-      </div>
-      {% endif %}
-
-      <div class="flex flex-wrap items-center gap-3">
-        <button type="button" data-practice-enter class="{{ btn('primary', 'lg') }}">
-          {{ icon('gavel', 'size-[18px]') }}
-          <span data-enter-label>Enter Courtroom</span>
-        </button>
-        <a href="/cases" class="{{ btn('ghost', 'lg') }}">Pick another case</a>
-      </div>
+          <div class="flex items-start justify-between gap-4">
+            <div class="flex flex-col gap-1">
+              <label for="recording-consent" class="text-[0.875rem] font-medium text-primary">Record this session's audio and video</label>
+              <p class="max-w-md text-[0.8rem] leading-relaxed text-tertiary">
+                Off by default. If you turn this on you are explicitly consenting to Benchroom storing the media from this session. You can delete it afterwards from your account.
+              </p>
+            </div>
+            <button id="recording-consent" type="button" role="switch" aria-checked="false"
+                    aria-label="Record this session's audio and video" data-switch="recordingConsent"
+                    data-active-class="relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-300 ease-[var(--ease-out-soft)] disabled:opacity-50 border-transparent bg-[var(--accent)]"
+                    data-idle-class="relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-300 ease-[var(--ease-out-soft)] disabled:opacity-50 border-hairline bg-[var(--surface-sunken)]"
+                    class="relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-300 ease-[var(--ease-out-soft)] disabled:opacity-50 border-hairline bg-[var(--surface-sunken)]">
+              <span data-switch-knob class="absolute size-4 rounded-full bg-white shadow-sm transition-transform duration-300 ease-[var(--ease-out-soft)] translate-x-[0.2rem]"></span>
+            </button>
+          </div>
+        </div>
+      </section>
     </div>
+
+    {# Sticky summary -------------------------------------------------- #}
+    <aside class="pr-sticky reveal" data-reveal data-variant="scale">
+      <div class="{{ card_cls(strong=True, extra='pr-summary flex flex-col gap-5') }}">
+        <div class="hidden" data-practice-error>
+          <div class="{{ notice_cls('critical') }}"><span class="text-pretty" data-practice-error-text></span></div>
+        </div>
+
+        <div class="flex flex-col gap-3">
+          <p class="{{ eyebrow_cls() }}">Your session</p>
+          <p class="text-[0.95rem] leading-relaxed text-primary" data-summary-sentence>
+            You appear as <strong class="font-semibold">{{ ROLE_LABELS[init_role] }}</strong> before
+            <strong class="font-semibold">{{ AI_ROLE_LABELS[defaults.aiRole] }}</strong> at
+            <strong class="font-semibold">{{ defaults.difficulty }}</strong> difficulty, in
+            <strong class="font-semibold">{{ MODE_LABELS[defaults.mode] }}</strong>, for
+            <strong class="font-semibold">10 minutes</strong>.
+          </p>
+          <ul class="flex flex-wrap gap-x-5 gap-y-2 text-[0.8rem] text-secondary" data-summary-list>
+            <li class="inline-flex items-center gap-2{{ ' hidden' if defaults.mode != 'text' }}" data-summary-item="typed">
+              {{ icon('transcript', 'size-4 text-tertiary') }}
+              Typed submissions
+            </li>
+            <li class="inline-flex items-center gap-2{{ ' hidden' if defaults.mode == 'text' }}" data-summary-item="spoken">
+              {{ icon('mic', 'size-4 text-tertiary') }}
+              Spoken submissions with live transcript
+            </li>
+            <li class="inline-flex items-center gap-2 hidden" data-summary-item="camera">
+              {{ icon('camera', 'size-4 text-tertiary') }}
+              Optional camera self-view
+            </li>
+            <li class="inline-flex items-center gap-2{{ ' hidden' if not defaults.hideJudgment }}" data-summary-item="judgment-hidden">
+              {{ icon('shield', 'size-4 text-tertiary') }}
+              Judgment hidden
+            </li>
+            <li class="inline-flex items-center gap-2{{ ' hidden' if defaults.hideJudgment }}" data-summary-item="judgment-visible">
+              {{ icon('sparkle', 'size-4 text-tertiary') }}
+              Judgment visible
+            </li>
+          </ul>
+        </div>
+
+        {% if not signed_in %}
+        <div class="{{ notice_cls('neutral') }}">
+          <span class="mt-0.5 shrink-0">{{ icon('shield', 'size-4') }}</span>
+          <span class="text-pretty">You are practising as a guest. This session works fully, but the transcript and scorecard stay in this browser and are not saved to an account.
+            <a href="/signin?next={{ ('/practice?case=' ~ data.slug)|urlencode }}" class="font-medium underline decoration-[var(--hairline-strong)] underline-offset-4">Sign in</a>
+            to keep your history.</span>
+        </div>
+        {% endif %}
+
+        <div class="flex flex-col gap-3">
+          <button type="button" data-practice-enter class="{{ btn('primary', 'lg', 'pr-enter w-full') }}">
+            {{ icon('gavel', 'size-[18px]') }}
+            <span data-enter-label>Enter Courtroom</span>
+          </button>
+          <a href="/cases" class="{{ btn('ghost', 'lg', 'w-full') }}">Pick another case</a>
+        </div>
+      </div>
+    </aside>
   </div>
 </div>
 

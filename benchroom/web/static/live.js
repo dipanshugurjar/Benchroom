@@ -159,76 +159,132 @@
     { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] },
   ];
 
+  // How long to wait for a link to come up before re-negotiating it.
+  var RECONNECT_MS = 4000;
+
+  /* A direct audio/video link between the two counsel.
+   *
+   * Exactly one side is the `initiator`, and only that side creates an offer;
+   * the other waits and answers. Two simultaneous offerers were what left one
+   * counsel unable to see the other, so now only one ever offers. A watchdog
+   * re-offers (an ICE restart) whenever the link does not come up, and either
+   * side may ask the initiator to restart if the call drops. */
   function LivePeer(opts) {
-    this.polite = opts.polite;
+    this.initiator = Boolean(opts.initiator);
     this.selfId = opts.selfId;
     this.peerId = opts.peerId;
     this.sendSignal = opts.sendSignal;
     this.onRemoteStream = opts.onRemoteStream;
     this.onState = opts.onState;
-    this.pc = null;
-    this.makingOffer = false;
-    this.ignoreOffer = false;
     this.closed = false;
-    this.pending = [];
+    this.pending = []; // remote ICE candidates awaiting a remote description
+    this.attempts = 0; // re-negotiation attempts
+    this.watchdog = null;
+    this.fallbackStream = null;
+    this.pc = null;
 
     if (typeof window === "undefined" || typeof window.RTCPeerConnection === "undefined") return;
 
     var pc = new window.RTCPeerConnection({ iceServers: ICE_SERVERS });
     this.pc = pc;
+    var self = this;
+    var stream = opts.localStream;
 
-    if (opts.localStream) {
-      opts.localStream.getTracks().forEach(function (track) {
-        pc.addTrack(track, opts.localStream);
+    if (stream && stream.getTracks().length) {
+      stream.getTracks().forEach(function (track) {
+        pc.addTrack(track, stream);
       });
     } else {
       pc.addTransceiver("audio", { direction: "recvonly" });
       pc.addTransceiver("video", { direction: "recvonly" });
     }
 
-    var self = this;
-
     pc.ontrack = function (event) {
-      var stream = event.streams[0];
-      if (stream) self.onRemoteStream(stream);
+      var remote = event.streams && event.streams[0];
+      if (remote) {
+        self.onRemoteStream(remote);
+      } else if (event.track) {
+        /* Some browsers deliver a track without a stream; wrap it so the other
+           counsel still appears. */
+        if (!self.fallbackStream) self.fallbackStream = new window.MediaStream();
+        if (self.fallbackStream.getTracks().indexOf(event.track) < 0) {
+          self.fallbackStream.addTrack(event.track);
+        }
+        self.onRemoteStream(self.fallbackStream);
+      }
     };
 
     pc.onicecandidate = function (event) {
       if (event.candidate && !self.closed) {
-        self.sendSignal({
-          toId: self.peerId,
-          kind: "ice",
-          payload: event.candidate.toJSON(),
-        });
-      }
-    };
-
-    pc.onnegotiationneeded = async function () {
-      if (self.closed || !self.pc) return;
-      try {
-        self.makingOffer = true;
-        await self.pc.setLocalDescription();
-        if (self.pc.localDescription) {
-          self.sendSignal({
-            toId: self.peerId,
-            kind: "offer",
-            payload: self.pc.localDescription.toJSON(),
-          });
-        }
-      } catch (e) {
-        /* a later negotiation will retry */
-      } finally {
-        self.makingOffer = false;
+        self.sendSignal({ toId: self.peerId, kind: "ice", payload: event.candidate.toJSON() });
       }
     };
 
     pc.onconnectionstatechange = function () {
-      if (self.pc) self.onState(self.pc.connectionState);
+      if (!self.pc) return;
+      var connectionState = self.pc.connectionState;
+      self.onState(connectionState);
+      if (connectionState === "connected") {
+        self.attempts = 0;
+        self.clearWatchdog();
+      } else if (connectionState === "failed") {
+        self.recover();
+      }
     };
+
+    if (this.initiator) this.offer(false);
   }
 
   LivePeer.prototype.connectionState = function () {
     return this.pc ? this.pc.connectionState : "closed";
+  };
+
+  /* Create and send an offer; `iceRestart` gathers fresh candidates so a
+     stalled link can be rebuilt in place, without tearing it down. */
+  LivePeer.prototype.offer = async function (iceRestart) {
+    var pc = this.pc;
+    if (!pc || this.closed) return;
+    try {
+      var offer = await pc.createOffer({ iceRestart: Boolean(iceRestart) });
+      if (this.closed) return;
+      await pc.setLocalDescription(offer);
+      if (this.closed) return;
+      this.sendSignal({ toId: this.peerId, kind: "offer", payload: pc.localDescription.toJSON() });
+      this.armWatchdog();
+    } catch (e) {
+      this.armWatchdog();
+    }
+  };
+
+  LivePeer.prototype.armWatchdog = function () {
+    var self = this;
+    this.clearWatchdog();
+    this.watchdog = window.setTimeout(function () {
+      self.watchdog = null;
+      if (self.closed || !self.pc || self.pc.connectionState === "connected") return;
+      self.recover();
+    }, RECONNECT_MS);
+  };
+
+  LivePeer.prototype.clearWatchdog = function () {
+    if (this.watchdog) {
+      window.clearTimeout(this.watchdog);
+      this.watchdog = null;
+    }
+  };
+
+  /* The link is not up: the initiator restarts ICE, and the responder asks the
+     initiator to do so. Either way the connection is rebuilt in place. */
+  LivePeer.prototype.recover = function () {
+    if (this.closed || !this.pc || this.pc.connectionState === "connected") return;
+    if (this.attempts >= 8) return;
+    this.attempts += 1;
+    if (this.initiator) {
+      this.offer(true);
+    } else {
+      this.sendSignal({ toId: this.peerId, kind: "renegotiate", payload: null });
+      this.armWatchdog();
+    }
   };
 
   LivePeer.prototype.handleSignal = async function (signal) {
@@ -239,28 +295,28 @@
       this.close();
       return;
     }
+    if (signal.kind === "renegotiate") {
+      if (this.initiator) this.recover();
+      return;
+    }
 
     try {
-      if (signal.kind === "offer" || signal.kind === "answer") {
-        var description = signal.payload;
-        var collision =
-          description.type === "offer" && (this.makingOffer || pc.signalingState !== "stable");
-        this.ignoreOffer = !this.polite && collision;
-        if (this.ignoreOffer) return;
-
-        await pc.setRemoteDescription(description);
+      if (signal.kind === "offer") {
+        /* Only the responder answers, and never while it is mid-answer. */
+        if (this.initiator || pc.signalingState === "have-local-offer") return;
+        await pc.setRemoteDescription(signal.payload);
         await this.flushPending();
-
-        if (description.type === "offer") {
-          await pc.setLocalDescription();
-          if (pc.localDescription) {
-            this.sendSignal({
-              toId: this.peerId,
-              kind: "answer",
-              payload: pc.localDescription.toJSON(),
-            });
-          }
-        }
+        var answer = await pc.createAnswer();
+        if (this.closed) return;
+        await pc.setLocalDescription(answer);
+        if (this.closed) return;
+        this.sendSignal({ toId: this.peerId, kind: "answer", payload: pc.localDescription.toJSON() });
+        this.armWatchdog();
+      } else if (signal.kind === "answer") {
+        /* Only the initiator accepts an answer, and only for its live offer. */
+        if (!this.initiator || pc.signalingState !== "have-local-offer") return;
+        await pc.setRemoteDescription(signal.payload);
+        await this.flushPending();
       } else if (signal.kind === "ice") {
         var candidate = signal.payload;
         if (!candidate) return;
@@ -268,11 +324,7 @@
           this.pending.push(candidate);
           return;
         }
-        try {
-          await pc.addIceCandidate(candidate);
-        } catch (err) {
-          if (!this.ignoreOffer) throw err;
-        }
+        await pc.addIceCandidate(candidate);
       }
     } catch (e) {
       /* tolerate a malformed or out-of-order signal */
@@ -626,7 +678,14 @@
 
       var li = document.createElement("li");
       li.className =
-        "flex items-center gap-3 rounded-xl border border-hairline bg-[var(--surface-glass-subtle)] p-3.5";
+        "group flex items-center gap-3 rounded-2xl border border-hairline bg-[var(--surface-glass-subtle)] p-3 transition-[border-color,background-color,box-shadow,transform] duration-300 ease-[var(--ease-out-soft)] hover:-translate-y-0.5 hover:border-hairline-strong hover:bg-[var(--surface-glass)] hover:shadow-[var(--shadow-ambient)]";
+
+      var avatar = document.createElement("span");
+      avatar.className =
+        "grid size-10 shrink-0 place-items-center rounded-full bg-[linear-gradient(152deg,color-mix(in_oklab,var(--accent)_26%,transparent),transparent_72%)] text-[0.78rem] font-semibold text-secondary ring-1 ring-[var(--hairline)]";
+      var initial = initials(host && host.name);
+      if (initial) avatar.textContent = initial;
+      else avatar.innerHTML = SVG.user;
 
       var info = document.createElement("div");
       info.className = "min-w-0 flex-1";
@@ -638,8 +697,7 @@
 
       var meta = document.createElement("div");
       meta.className = "mt-1 flex flex-wrap items-center gap-1.5";
-      var hostBadge = badgeEl("neutral", host && host.name ? host.name : "Counsel");
-      meta.appendChild(hostBadge);
+      meta.appendChild(badgeEl("neutral", host && host.name ? host.name : "Counsel"));
       if (openSeat) meta.appendChild(badgeEl("accent", "Needs " + (SIDE_SHORT[openSeat] || openSeat)));
       var when = document.createElement("span");
       when.className = "text-[0.7rem] text-tertiary";
@@ -647,16 +705,24 @@
       meta.appendChild(when);
       info.appendChild(meta);
 
+      var busy = state.joiningId === room.id;
+      var ready = Boolean(openSeat) && !busy && Boolean(name());
+
       var joinButton = document.createElement("button");
       joinButton.type = "button";
-      joinButton.className = joinButtonClass("secondary");
-      var busy = state.joiningId === room.id;
-      joinButton.disabled = !openSeat || busy || !name();
+      joinButton.className = joinButtonClass();
+      joinButton.disabled = !ready;
+      joinButton.title = !openSeat
+        ? "Both seats are taken"
+        : !name()
+          ? "Add your name to take a seat"
+          : "Take the open seat";
       joinButton.textContent = busy ? "Joining…" : "Join";
       joinButton.addEventListener("click", function () {
         if (openSeat) joinRoom(room.id, openSeat);
       });
 
+      li.appendChild(avatar);
       li.appendChild(info);
       li.appendChild(joinButton);
       return li;
@@ -723,6 +789,11 @@
     var seatPicker = qs("[data-seat-picker]");
     var openingText = qs("[data-room-opening]");
 
+    var briefModal = qs("[data-brief-modal]");
+    var briefBackdrop = qs("[data-brief-backdrop]");
+    var briefOpenBtn = qs("[data-brief-open]");
+    var briefCloseBtns = qsa("[data-brief-close]");
+
     var state = {
       seat: undefined, // undefined = loading, null = no seat, object = seated
       room: null,
@@ -744,13 +815,16 @@
       copied: false,
       voice: false,
       notice: null,
+      briefOpen: false,
+      liveStartedAt: null,
+      seatPickerFocused: false,
     };
 
     var lastSeq = 0;
     var peerObj = null;
     var peerIdRef = null;
     var pollTimer = null;
-    var retryTimer = null;
+    var timerHandle = null;
     var spokenRef = 0;
     var draftEl = qs("[data-room-draft]");
 
@@ -854,6 +928,26 @@
           setText(qs("[data-seat-take-label]"), "Take the " + (SIDE_SHORT[selected] || selected) + " seat");
         }
       };
+
+      /* Meet the counsel at the field, and let Enter take the seat. */
+      if (nameField && !state.seatPickerFocused) {
+        state.seatPickerFocused = true;
+        window.setTimeout(function () {
+          try {
+            nameField.focus();
+          } catch (e) {
+            /* focus unavailable */
+          }
+        }, 80);
+      }
+      if (nameField) {
+        nameField.onkeydown = function (event) {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            takeButton.click();
+          }
+        };
+      }
     }
 
     /* ---------------- signalling ---------------- */
@@ -920,28 +1014,55 @@
         state.messages = data.messages || [];
         state.error = null;
         state.loaded = true;
+        if (state.room && state.room.status === "live" && state.liveStartedAt === null) {
+          state.liveStartedAt = Date.now();
+        }
         (data.signals || []).forEach(function (incoming) {
           lastSeq = Math.max(lastSeq, incoming.seq);
           if (peerObj) peerObj.handleSignal(incoming);
         });
         render();
+        renderTimer();
         maybeBuildPeer();
         maybeSpeak();
+        pollTimer = window.setTimeout(tick, POLL_MS);
       } catch (err) {
         if (err && err.status === 404) {
+          /* The room is gone — stop polling and say so plainly. */
           state.error = "That moot room no longer exists.";
           render();
           return;
         }
         if (err && err.status === 403) {
-          state.error = "This seat is no longer yours. Rejoin from the lobby.";
-          render();
+          /* Our seat was released elsewhere; fall back to the seat picker. */
+          recoverSeat();
           return;
         }
-        /* transient — try again */
-      } finally {
+        /* Transient — try again. */
         pollTimer = window.setTimeout(tick, POLL_MS);
       }
+    }
+
+    /* A seat can be lost — the room may have been reopened, or the seat
+       released from another tab. Drop back to the picker rather than looping
+       on a 403. */
+    function recoverSeat() {
+      if (peerObj) {
+        peerObj.close();
+        peerObj = null;
+        peerIdRef = null;
+      }
+      state.remoteStream = null;
+      state.peerState = "idle";
+      state.room = null;
+      state.messages = [];
+      state.loaded = false;
+      state.error = null;
+      state.seat = null;
+      lastSeq = 0;
+      clearSeat(roomId);
+      render();
+      loadPeek();
     }
 
     /* ---------------- media ---------------- */
@@ -1014,7 +1135,8 @@
       peerObj = new LivePeer({
         selfId: state.seat.participantId,
         peerId: peer.id,
-        polite: state.seat.participantId > peer.id,
+        /* One fixed initiator so the two counsel never offer at once. */
+        initiator: state.seat.participantId < peer.id,
         localStream: state.localStream,
         sendSignal: sendSignal,
         onRemoteStream: function (stream) {
@@ -1024,27 +1146,12 @@
         onState: function (peerState) {
           state.peerState = peerState;
           renderPeerStatus();
-          if (peerState === "failed") scheduleRetry();
+          renderNotices();
         },
       });
       peerIdRef = peer.id;
       state.peerState = peerObj.connectionState();
       renderPeerStatus();
-    }
-
-    function scheduleRetry() {
-      if (retryTimer) return;
-      retryTimer = window.setTimeout(function () {
-        retryTimer = null;
-        if (peerObj) peerObj.close();
-        peerObj = null;
-        peerIdRef = null;
-        state.remoteStream = null;
-        state.peerState = "idle";
-        renderTiles();
-        renderPeerStatus();
-        maybeBuildPeer();
-      }, 2500);
     }
 
     /* ---------------- actions ---------------- */
@@ -1178,6 +1285,7 @@
       renderRuling();
       renderMessages();
       renderFooterNote();
+      renderBrief();
     }
 
     function renderHeader() {
@@ -1218,6 +1326,18 @@
       setText(qs("[data-room-copy-label]"), state.copied ? "Copied" : "Copy invite");
     }
 
+    /* A live session clock, counted from the moment the moot opens. */
+    function renderTimer() {
+      var wrap = qs("[data-room-timer]");
+      if (!wrap) return;
+      var running = Boolean(state.liveStartedAt) && state.room && state.room.status !== "ended";
+      show(wrap, running);
+      if (!running) return;
+      var secs = Math.max(0, Math.floor((Date.now() - state.liveStartedAt) / 1000));
+      var mins = Math.floor(secs / 60);
+      setText(qs("[data-room-timer-text]"), String(mins).padStart(2, "0") + ":" + String(secs % 60).padStart(2, "0"));
+    }
+
     function renderNotices() {
       setText(qs("[data-room-error-text]"), state.error);
       show(qs("[data-room-error]"), Boolean(state.error));
@@ -1246,6 +1366,14 @@
       if (video) {
         if (video.srcObject !== opts.stream) video.srcObject = opts.stream || null;
         show(video, showVideo);
+        if (showVideo && video.paused) {
+          try {
+            var played = video.play();
+            if (played && played.catch) played.catch(function () {});
+          } catch (e) {
+            /* autoplay may wait for a gesture */
+          }
+        }
       }
       show(placeholder, !showVideo);
 
@@ -1512,6 +1640,25 @@
       show(qs("[data-room-footer-note]"), !ended);
     }
 
+    /* ---------------- courtroom brief ---------------- */
+
+    /* The brief greets counsel when they take a seat and can be reopened from
+       the controls at any time. It only sets the seat-specific line; the rest
+       of the copy is the same for both sides. */
+    function renderBrief() {
+      var me = meParticipant();
+      var side = me && me.side ? SIDE_SHORT[me.side] || me.side : "counsel";
+      setText(qs("[data-brief-side]"), side);
+    }
+
+    function setBriefOpen(open) {
+      if (!briefModal) return;
+      briefModal.className = open
+        ? briefModal.getAttribute("data-open-class")
+        : briefModal.getAttribute("data-closed-class");
+      state.briefOpen = open;
+    }
+
     /* ---------------- boot ---------------- */
 
     function start() {
@@ -1519,8 +1666,12 @@
       show(noseatPanel, false);
       show(seatedPanel, true);
       render();
+      renderTimer();
+      if (!timerHandle) timerHandle = window.setInterval(renderTimer, 1000);
       tick();
       requestMedia();
+      /* Counsel reads the brief before the moot opens. */
+      setBriefOpen(true);
     }
 
     // Wire controls that never change.
@@ -1535,6 +1686,15 @@
     qsa("[data-room-bench]").forEach(function (el) { el.addEventListener("click", askBench); });
     qsa("[data-room-deliver]").forEach(function (el) { el.addEventListener("click", deliverRuling); });
     qsa("[data-room-leave]").forEach(function (el) { el.addEventListener("click", leave); });
+
+    if (briefOpenBtn) briefOpenBtn.addEventListener("click", function () { setBriefOpen(true); });
+    briefCloseBtns.forEach(function (button) {
+      button.addEventListener("click", function () { setBriefOpen(false); });
+    });
+    if (briefBackdrop) briefBackdrop.addEventListener("click", function () { setBriefOpen(false); });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && state.briefOpen) setBriefOpen(false);
+    });
 
     qsa("[data-channel-value]").forEach(function (button) {
       button.addEventListener("click", function () {
@@ -1559,6 +1719,7 @@
 
     window.addEventListener("beforeunload", function () {
       if (pollTimer) window.clearTimeout(pollTimer);
+      if (timerHandle) window.clearInterval(timerHandle);
       if (peerObj) peerObj.sayBye();
     });
 

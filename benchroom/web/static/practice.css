@@ -1,0 +1,258 @@
+/* Benchroom — practice flow (case picker + courtroom setup).
+ *
+ * Additive on top of the generated `app.css`: only namespaced `pr-` classes,
+ * so it never collides with the Tailwind build and never needs regenerating.
+ * Everything here is decorative — the pages read correctly without it.
+ */
+
+/* ------------------------------------------------------------------ */
+/* Case picker rows                                                    */
+/* ------------------------------------------------------------------ */
+
+.pr-row__tile {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: none;
+  border-radius: 0.95rem;
+  border: 1px solid var(--hairline);
+  background: var(--surface-sunken);
+  color: var(--text-secondary);
+  transition:
+    color 0.25s var(--ease-out-soft),
+    border-color 0.25s var(--ease-out-soft),
+    background-color 0.25s var(--ease-out-soft),
+    transform 0.25s var(--ease-out-soft);
+}
+
+.pr-row:hover .pr-row__tile {
+  color: var(--accent);
+  border-color: color-mix(in oklab, var(--accent) 34%, transparent);
+  background: var(--accent-soft);
+  transform: translateY(-1px);
+}
+
+/* Filter chips ---------------------------------------------------- */
+
+.pr-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 2rem;
+  padding-inline: 0.8rem;
+  border-radius: 9999px;
+  border: 1px solid var(--hairline);
+  background: var(--surface-glass-subtle);
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition:
+    color 0.2s var(--ease-out-soft),
+    border-color 0.2s var(--ease-out-soft),
+    background-color 0.2s var(--ease-out-soft),
+    transform 0.2s var(--ease-out-soft);
+}
+
+.pr-chip:hover {
+  color: var(--text-primary);
+  border-color: var(--hairline-strong);
+  transform: translateY(-1px);
+}
+
+.pr-chip[aria-pressed="true"] {
+  color: color-mix(in oklab, var(--accent) 82%, var(--text-primary));
+  border-color: color-mix(in oklab, var(--accent) 40%, transparent);
+  background: var(--accent-soft);
+}
+
+/* ------------------------------------------------------------------ */
+/* Setup layout — steps + sticky summary                               */
+/*                                                                     */
+/* Defined here rather than as a Tailwind arbitrary value because the   */
+/* generated `app.css` is prebuilt and does not contain that utility.    */
+/* ------------------------------------------------------------------ */
+
+.pr-layout {
+  display: grid;
+  gap: 2.5rem;
+}
+
+.pr-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2.5rem;
+}
+
+@media (min-width: 1024px) {
+  .pr-layout {
+    grid-template-columns: minmax(0, 1fr) 22rem;
+    gap: 3rem;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Dossier header on the setup page                                    */
+/* ------------------------------------------------------------------ */
+
+.pr-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.5rem;
+  border: 1px solid var(--hairline);
+  background: var(--surface-glass-subtle);
+  padding: 1.5rem;
+}
+
+@media (min-width: 640px) {
+  .pr-hero {
+    padding: 2rem;
+  }
+}
+
+.pr-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    40rem 22rem at 100% -30%,
+    color-mix(in oklab, var(--accent) 15%, transparent),
+    transparent 62%
+  );
+}
+
+.pr-hero > * {
+  position: relative;
+}
+
+.pr-brief {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+  padding-top: 1.35rem;
+  border-top: 1px solid var(--hairline);
+}
+
+.pr-brief__list {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.pr-brief__item {
+  display: flex;
+  gap: 0.65rem;
+  font-size: 0.85rem;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.pr-brief__bullet {
+  margin-top: 0.5rem;
+  width: 0.35rem;
+  height: 0.35rem;
+  flex: none;
+  border-radius: 9999px;
+  background: color-mix(in oklab, var(--accent) 80%, transparent);
+}
+
+/* Numbered step marker -------------------------------------------- */
+
+.pr-step-index {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in oklab, var(--accent) 34%, transparent);
+  background: var(--accent-soft);
+  color: color-mix(in oklab, var(--accent) 82%, var(--text-primary));
+  font-size: 0.72rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------------------------------------------ */
+/* Sticky session summary                                              */
+/* ------------------------------------------------------------------ */
+
+@media (min-width: 1024px) {
+  .pr-sticky {
+    position: sticky;
+    top: 6rem;
+    align-self: start;
+  }
+}
+
+.pr-summary {
+  position: relative;
+}
+
+.pr-summary::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    140deg,
+    color-mix(in oklab, var(--accent) 42%, transparent),
+    transparent 46%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+/* ------------------------------------------------------------------ */
+/* Enter Courtroom button — a single light glint on hover             */
+/* ------------------------------------------------------------------ */
+
+.pr-enter {
+  position: relative;
+  overflow: hidden;
+}
+
+.pr-enter::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    110deg,
+    transparent 32%,
+    rgba(255, 255, 255, 0.28) 50%,
+    transparent 68%
+  );
+  transform: translateX(-130%);
+  transition: transform 0.7s var(--ease-out-soft);
+}
+
+.pr-enter:hover::after {
+  transform: translateX(130%);
+}
+
+/* ------------------------------------------------------------------ */
+/* Reduced motion                                                      */
+/* ------------------------------------------------------------------ */
+
+@media (prefers-reduced-motion: reduce) {
+  .pr-row__tile,
+  .pr-chip,
+  .pr-enter::after {
+    transition: none !important;
+  }
+
+  .pr-enter:hover::after {
+    transform: translateX(-130%);
+  }
+}

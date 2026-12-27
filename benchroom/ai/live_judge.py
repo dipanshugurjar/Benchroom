@@ -19,18 +19,10 @@ from typing import Any, Optional
 
 from ..domain import LIVE_SIDE_SHORT
 from ..data import get_case
+from .demo_engine import DEMO_ENGINE_DISCLOSURE
 from .provider import complete_chat, get_provider, parse_json_object
 
 LIVE_JUDGE_ID = "bench"
-
-# Inlined from `demo-engine.ts` (DEMO_ENGINE_DISCLOSURE); there is no separate
-# demo-engine module in this port.
-DEMO_ENGINE_DISCLOSURE = (
-    "Demo mode is active: no AI credential is configured, so turns are composed "
-    "by Benchroom's deterministic engine from the verified case material and from "
-    "what you actually wrote. It is not a language model and its questions are "
-    "drawn from a fixed set. Add an API key to enable live AI."
-)
 
 
 def case_brief(topic: dict[str, Any]) -> Optional[str]:

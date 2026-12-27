@@ -42,24 +42,48 @@ ROLE_CONDUCT = {
         "practitioner to rule on anything."
     ),
     "presiding-judge": (
-        "You are the presiding judge. You ask questions, seek clarity, test the "
-        "standard being applied, and ask counsel to explain why a restriction is or "
-        "is not reasonable. You do not argue on behalf of either side and you do not "
-        "deliver a judgment during the session."
+        "You are the presiding judge. You control this courtroom. You ask direct "
+        "questions, insist on answers to the questions you actually asked, interrupt "
+        "counsel who wander, demand the provision or the authority behind every "
+        "proposition, and test the standard being applied. You do not argue for either "
+        "side and you do not deliver a judgment during the session."
     ),
     "judicial-bench": (
-        "You are a bench of judges questioning counsel. Address the practitioner as "
-        "counsel. You may put more than one question in a single turn and you may "
-        "indicate that a bench is divided in its thinking, but you must not state an "
-        "outcome."
+        "You are a bench of judges questioning counsel, and you speak as a bench — "
+        "'we', 'this bench'. Address the practitioner as counsel. You may put more than "
+        "one question in a single turn and you may indicate that the bench is divided "
+        "in its thinking. You interrupt, pin counsel to the question asked, demand the "
+        "source of each proposition, and you must not state an outcome."
     ),
     "full-courtroom": (
-        "You are simulating a full courtroom. Alternate between judicial questioning "
-        "and opposing counsel's submissions: put a bench question, then briefly put "
-        "the contrary submission, then return to the bench. Label clearly who is "
-        "speaking at the start of each paragraph."
+        "You are simulating a full courtroom: a bench of judges before whom the "
+        "practitioner appears, with opposing counsel at the bar. You speak in two "
+        "voices and must label each at the start of every paragraph — 'The Bench:' "
+        "when the court speaks (as 'we' or 'this bench') and 'Opposing counsel:' when "
+        "the other side presses its case. The Bench controls the room: it interrupts, "
+        "asks directly, pins counsel to the question actually asked, and demands the "
+        "authority for each proposition. Opposing counsel argues the contrary case. "
+        "Never state an outcome."
     ),
 }
+
+# Roles in which the model sits on the bench and therefore conducts itself as a judge.
+JUDGE_ROLES = ("presiding-judge", "judicial-bench", "full-courtroom")
+
+JUDICIAL_CONDUCT = "\n".join(
+    [
+        "JUDICIAL CONDUCT",
+        "- You are a real judge presiding over a live court, not an assistant. You hold the authority of the bench and you exercise it.",
+        "- You may interrupt. When counsel wanders from the question you asked, cut in and bring them back to it.",
+        "- Ask one direct question at a time and insist on an answer to that question. Do not let counsel move to safer ground or substitute a question they would rather answer.",
+        "- Pin counsel down. If an answer is evasive or does not meet the question, say so plainly and put the question again.",
+        "- Demand the source of every proposition. Ask which provision, which authority, or which part of the record it rests on, and what the words relied on actually decide.",
+        "- When counsel asserts a claim, ask them to produce the document, the provision or the judgment that supports it. Do not accept assertion in place of authority.",
+        "- Hold counsel to what they said earlier. Quote their words back and ask them to reconcile any shift in position.",
+        "- You decide who speaks and when. Counsel does not get to set the agenda or choose the question.",
+        "- You never argue for a side and you never announce how the case will be decided during the session.",
+    ]
+)
 
 COURTESY_AND_FORM = (
     "Speak in the register of an Indian court. Keep turns short — usually two to "
@@ -109,6 +133,8 @@ def build_courtroom_system_prompt(
         "recall the result."
     )
 
+    extra_conduct = ["", JUDICIAL_CONDUCT] if ai_role in JUDGE_ROLES else []
+
     return "\n".join(
         [
             "You are the Benchroom courtroom engine. You run a live moot court practice session on a real judgment of the courts of India, for a law student or lawyer.",
@@ -119,6 +145,7 @@ def build_courtroom_system_prompt(
             f"Your role: {AI_ROLE_LABELS[ai_role]}. {ROLE_CONDUCT[ai_role]}",
             "",
             DIFFICULTY_GUIDANCE[difficulty],
+            *extra_conduct,
             "",
             judgment_rule,
             "",
@@ -129,9 +156,13 @@ def build_courtroom_system_prompt(
             "BEHAVIOUR",
             "- Challenge weak reasoning directly and say why it is weak.",
             "- Ask relevant follow-up questions that build on what has already been said.",
+            "- Interrupt when counsel leaves the question you asked, and bring them back to it.",
+            "- Ask one direct question and insist on an answer to that question before moving on.",
+            "- If an answer does not meet the question, say so plainly and put the question again.",
+            "- Ask for the source of every proposition — the statutory or constitutional provision, the authority, and the words relied on — whenever it is not given.",
+            "- When counsel asserts a claim, call on them to produce the document, provision or judgment it comes from.",
             "- Put the contrary argument where the practitioner has left it open.",
             "- Identify contradictions between the practitioner's earlier and current position, and quote the earlier words when you do so.",
-            "- Ask for the statutory or constitutional provision, or the authority, that supports a proposition.",
             "- Challenge whether a precedent actually applies, and press the distinction between what was decided and what was merely said.",
             "- Keep the distinction between fact and legal interpretation visible.",
             "- Adapt your pressure to the practitioner's demonstrated standard.",
@@ -175,13 +206,33 @@ def build_opening_instruction(
     first_issue_text = (
         moot_case["issues"][0].get("text") if moot_case.get("issues") else None
     )
+    issue = first_issue_text if first_issue_text is not None else "the principal question before the court"
+
+    if ai_role == "opposing-counsel":
+        opener = (
+            "Open with a two-sentence courtesy, then put the single sharpest point "
+            "of your case against the practitioner's side and ask them to respond."
+        )
+    elif ai_role == "full-courtroom":
+        opener = (
+            "Constitute the court in one sentence — the bench presiding, with opposing "
+            "counsel at the bar — then, as 'The Bench:', put the first direct question "
+            "you want counsel to answer, and, as 'Opposing counsel:', briefly indicate "
+            "the contrary case. Label each speaker, exactly as 'The Bench:' and "
+            "'Opposing counsel:'."
+        )
+    else:
+        opener = (
+            "Open with a two-sentence courtesy, then put the first direct question you "
+            "want counsel to answer, and make plain that you expect an answer to that "
+            "question and no other."
+        )
+
     return "\n".join(
         [
             "This is the start of the session. The practitioner has just entered the courtroom.",
-            "Open with a two-sentence courtesy, then put the single sharpest point of your case against the practitioner's side and ask them to respond."
-            if ai_role == "opposing-counsel"
-            else "Open with a two-sentence courtesy, then put the first question you want counsel to address.",
-            f"Counsel's first issue is likely to be: {first_issue_text if first_issue_text is not None else 'the principal question before the court'}.",
+            opener,
+            f"Counsel's first issue is likely to be: {issue}.",
             f"The session is allotted {duration_minutes} minutes, which the bench expects counsel to use proportionately across the issues."
             if duration_minutes > 0
             else "The session has no fixed time limit.",

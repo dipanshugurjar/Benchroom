@@ -24,9 +24,15 @@
 {% block content %}
 <div class="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6 sm:py-14" data-lobby>
   <header class="reveal flex flex-col gap-3" data-reveal data-variant="up">
-    <p class="{{ eyebrow_cls() }}">Live 1v1</p>
-    <h1 class="text-balance text-[2rem] font-semibold leading-[1.1] tracking-[-0.035em] text-primary sm:text-[2.4rem]">
-      Argue a moot against another person, live
+    <p class="{{ eyebrow_cls('inline-flex items-center gap-2') }}">
+      <span class="relative flex size-2">
+        <span class="absolute inline-flex size-full animate-ping rounded-full bg-[color-mix(in_oklab,var(--accent)_60%,transparent)] opacity-70"></span>
+        <span class="relative inline-flex size-2 rounded-full bg-[var(--accent)]"></span>
+      </span>
+      Live 1v1
+    </p>
+    <h1 class="text-balance text-[2.1rem] font-semibold leading-[1.08] tracking-[-0.035em] text-primary sm:text-[2.6rem]">
+      Argue a moot against another person, <span class="ink-gradient">live</span>
     </h1>
     <p class="max-w-2xl text-pretty text-[0.95rem] leading-relaxed text-secondary">
       Two counsel, one bench. Take a seat, pick a side, and argue any motion or a case from the
@@ -34,6 +40,18 @@
       bench delivers the ruling at the end.
     </p>
   </header>
+
+  <div class="reveal mt-6 grid gap-3 sm:grid-cols-3" data-reveal data-variant="up" style="transition-delay: 60ms">
+    {% for step in [('1', 'Pick a side', 'Take petitioner or respondent, then set the motion.'), ('2', 'Open the room', 'Share the link or the code with your opponent.'), ('3', 'Argue & rule', 'The AI bench opens the session, presses points, and delivers the ruling.')] %}
+    <div class="flex items-start gap-3 rounded-2xl border border-hairline bg-[var(--surface-glass-subtle)] p-4">
+      <span class="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full border border-hairline bg-[var(--surface-sunken)] text-[0.72rem] font-semibold text-secondary">{{ step[0] }}</span>
+      <div class="flex min-w-0 flex-col gap-1">
+        <p class="text-[0.85rem] font-semibold text-primary">{{ step[1] }}</p>
+        <p class="text-[0.78rem] leading-relaxed text-tertiary">{{ step[2] }}</p>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
 
   <div class="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
     {# Start a moot ------------------------------------------------- #}

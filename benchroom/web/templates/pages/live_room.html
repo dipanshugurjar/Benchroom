@@ -1,5 +1,5 @@
 {% extends "site.html" %}
-{% from "partials/ui.html" import btn, notice_cls, card_cls, badge_cls %}
+{% from "partials/ui.html" import btn, notice_cls, card_cls, badge_cls, eyebrow_cls %}
 
 {# Ported from `src/components/live/LiveRoomView.tsx` (plus the `VideoTile`,
    `MessageRow` and `SeatPicker` sub-components). The server has only the room
@@ -76,6 +76,10 @@
           <span data-room-engine hidden class="{{ badge_cls('neutral') }}"></span>
           <span class="text-[0.75rem] text-tertiary">Room</span>
           <span class="rounded-md bg-[var(--surface-sunken)] px-2 py-0.5 font-mono text-[0.78rem] tracking-[0.18em] text-secondary">{{ room_id }}</span>
+          <span data-room-timer hidden class="inline-flex items-center gap-1.5 rounded-md bg-[var(--surface-sunken)] px-2 py-0.5 font-mono text-[0.72rem] tabular-nums text-secondary">
+            <span class="size-1.5 rounded-full bg-[#4a8f6a] animate-pulse-slow"></span>
+            <span data-room-timer-text>00:00</span>
+          </span>
         </div>
         <h1 class="mt-2 text-balance text-[1.15rem] font-semibold leading-snug text-primary sm:text-[1.35rem]" data-room-topic>Live moot</h1>
       </div>
@@ -115,9 +119,9 @@
           <div data-tile="peer" class="relative aspect-video min-w-0 overflow-hidden rounded-xl border border-hairline bg-[var(--surface-sunken)] sm:rounded-2xl">
             <video data-peer-video autoplay playsinline class="size-full object-cover" hidden></video>
             <div data-peer-placeholder class="grid size-full place-items-center px-2">
-              <div class="flex flex-col items-center gap-1.5 text-center sm:gap-2">
-                <span data-peer-avatar class="grid size-10 place-items-center rounded-full bg-[var(--surface-glass-subtle)] text-[0.95rem] font-semibold text-secondary sm:size-14 sm:text-[1.1rem]">{{ icon('user', 'size-5 sm:size-6') }}</span>
-                <p data-peer-placeholder-text class="text-[0.72rem] leading-snug text-secondary sm:text-[0.82rem]">Waiting for the other counsel…</p>
+              <div class="flex flex-col items-center gap-2 text-center sm:gap-2.5">
+                <span data-peer-avatar class="grid size-12 place-items-center rounded-full bg-[linear-gradient(152deg,color-mix(in_oklab,var(--accent)_26%,transparent),var(--surface-sunken)_72%)] text-[1.05rem] font-semibold text-secondary ring-1 ring-[var(--hairline)] sm:size-16 sm:text-[1.3rem]">{{ icon('user', 'size-5 sm:size-6') }}</span>
+                <p data-peer-placeholder-text class="max-w-[13rem] text-[0.72rem] leading-snug text-secondary sm:text-[0.82rem]">Waiting for the other counsel…</p>
               </div>
             </div>
             <div class="absolute inset-x-2 bottom-2 flex items-center gap-1.5 sm:inset-x-2.5 sm:bottom-2.5 sm:gap-2">
@@ -131,7 +135,7 @@
                   <span data-peer-mic-on hidden>{{ icon('mic', 'size-3.5') }}</span>
                   <span data-peer-mic-off>{{ icon('mic-off', 'size-3.5') }}</span>
                 </span>
-                <span data-peer-camera hidden class="hidden size-6 place-items-center rounded-full bg-[color-mix(in_oklab,black_55%,transparent)] text-white backdrop-blur-sm sm:grid">
+                <span data-peer-camera hidden class="grid size-5 place-items-center rounded-full bg-[color-mix(in_oklab,black_55%,transparent)] text-white backdrop-blur-sm sm:size-6">
                   {{ icon('camera', 'size-3.5') }}
                 </span>
               </span>
@@ -143,9 +147,9 @@
           <div data-tile="self" class="relative aspect-video min-w-0 overflow-hidden rounded-xl border border-hairline bg-[var(--surface-sunken)] sm:rounded-2xl">
             <video data-self-video autoplay playsinline muted class="size-full object-cover" hidden></video>
             <div data-self-placeholder class="grid size-full place-items-center px-2">
-              <div class="flex flex-col items-center gap-1.5 text-center sm:gap-2">
-                <span data-self-avatar class="grid size-10 place-items-center rounded-full bg-[var(--surface-glass-subtle)] text-[0.95rem] font-semibold text-secondary sm:size-14 sm:text-[1.1rem]">{{ icon('user', 'size-5 sm:size-6') }}</span>
-                <p data-self-placeholder-text class="text-[0.72rem] leading-snug text-secondary sm:text-[0.82rem]">Camera off</p>
+              <div class="flex flex-col items-center gap-2 text-center sm:gap-2.5">
+                <span data-self-avatar class="grid size-12 place-items-center rounded-full bg-[linear-gradient(152deg,color-mix(in_oklab,var(--accent)_26%,transparent),var(--surface-sunken)_72%)] text-[1.05rem] font-semibold text-secondary ring-1 ring-[var(--hairline)] sm:size-16 sm:text-[1.3rem]">{{ icon('user', 'size-5 sm:size-6') }}</span>
+                <p data-self-placeholder-text class="max-w-[13rem] text-[0.72rem] leading-snug text-secondary sm:text-[0.82rem]">Camera off</p>
               </div>
             </div>
             <div class="absolute inset-x-2 bottom-2 flex items-center gap-1.5 sm:inset-x-2.5 sm:bottom-2.5 sm:gap-2">
@@ -159,7 +163,7 @@
                   <span data-self-mic-on>{{ icon('mic', 'size-3.5') }}</span>
                   <span data-self-mic-off hidden>{{ icon('mic-off', 'size-3.5') }}</span>
                 </span>
-                <span data-self-camera hidden class="hidden size-6 place-items-center rounded-full bg-[color-mix(in_oklab,black_55%,transparent)] text-white backdrop-blur-sm sm:grid">
+                <span data-self-camera hidden class="grid size-5 place-items-center rounded-full bg-[color-mix(in_oklab,black_55%,transparent)] text-white backdrop-blur-sm sm:size-6">
                   {{ icon('camera', 'size-3.5') }}
                 </span>
               </span>
@@ -182,6 +186,10 @@
             <span data-room-camera-off hidden>{{ icon('camera-off', 'size-4') }}</span>
             <span data-room-camera-label>Camera on</span>
           </button>
+          <button type="button" data-brief-open class="{{ btn('secondary', 'sm') }}">
+            {{ icon('scales', 'size-4') }}
+            Courtroom brief
+          </button>
           <span class="ml-auto flex items-center gap-2 text-[0.74rem] text-tertiary">
             <span data-room-peer-dot class="size-2 rounded-full bg-[#c9962f]"></span>
             <span data-room-peer-label>Waiting</span>
@@ -189,14 +197,21 @@
         </div>
 
         <div data-room-invite hidden>
-          <div class="{{ card_cls(extra='flex flex-col gap-2') }}">
-            <p class="text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-tertiary">Invite your opponent</p>
-            <p class="text-[0.85rem] leading-relaxed text-secondary">
-              Share this link or the room code
-              <span class="font-mono tracking-[0.18em] text-primary">{{ room_id }}</span>. The
-              bench opens the session the moment both counsel are seated.
+          <div class="{{ card_cls(strong=True, extra='flex flex-col gap-3') }}">
+            <div class="flex flex-wrap items-center gap-2">
+              <p class="{{ eyebrow_cls() }}">Waiting for your opponent</p>
+              <span class="ml-auto inline-flex items-center gap-1.5 text-[0.72rem] text-tertiary">
+                <span class="size-1.5 animate-pulse-slow rounded-full bg-[#c9962f]"></span>Not yet seated
+              </span>
+            </div>
+            <p class="text-[0.9rem] leading-relaxed text-secondary">
+              Share this link, or read out the room code. The bench opens the session the moment
+              both counsel are seated.
             </p>
-            <p class="truncate rounded-lg bg-[var(--surface-sunken)] px-3 py-2 font-mono text-[0.76rem] text-tertiary" data-room-invite-url></p>
+            <div class="flex flex-wrap items-stretch gap-2">
+              <span class="grid place-items-center rounded-xl border border-hairline bg-[var(--surface-sunken)] px-3.5 font-mono text-[1.05rem] tracking-[0.3em] text-primary">{{ room_id }}</span>
+              <p class="min-w-0 flex-1 self-center truncate rounded-lg bg-[var(--surface-sunken)] px-3 py-2 font-mono text-[0.76rem] text-tertiary" data-room-invite-url></p>
+            </div>
           </div>
         </div>
 
@@ -265,6 +280,88 @@
       You are arguing for the
       <span class="font-medium text-secondary" data-room-footer-side>your side</span>.
       The bench is AI and its ruling is a practice decision on the arguments made here.
+    </div>
+  </div>
+
+  {# Courtroom brief — the note that greets counsel when they take a seat --- #}
+  <div data-brief-modal class="fixed inset-0 z-[60] hidden"
+       data-open-class="fixed inset-0 z-[60] flex items-end justify-center p-3 sm:items-center sm:p-6"
+       data-closed-class="fixed inset-0 z-[60] hidden">
+    <div class="absolute inset-0 animate-fade bg-[color-mix(in_oklab,var(--surface-page)_62%,#000)] backdrop-blur-md" data-brief-backdrop></div>
+    <div class="glass-strong sheen relative flex max-h-[90vh] w-full max-w-2xl animate-rise flex-col overflow-hidden rounded-2xl" role="dialog" aria-modal="true" aria-labelledby="brief-title">
+      <div class="flex items-start justify-between gap-4 border-b border-hairline px-5 py-4 sm:px-6">
+        <div class="flex min-w-0 flex-col gap-1">
+          <p class="{{ eyebrow_cls() }}">Before you speak</p>
+          <h2 id="brief-title" class="text-[1.05rem] font-semibold tracking-[-0.02em] text-primary">Courtroom brief</h2>
+          <p class="text-[0.82rem] leading-relaxed text-secondary">
+            A live moot — two counsel, one AI bench.
+          </p>
+        </div>
+        <button type="button" data-brief-close class="{{ btn('ghost', 'icon') }}" aria-label="Close the brief">{{ icon('close', 'size-4') }}</button>
+      </div>
+
+      <div class="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+        <ol class="flex flex-col gap-5">
+          <li class="flex gap-3">
+            <span class="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border border-hairline bg-[var(--surface-sunken)] text-[0.72rem] font-semibold text-secondary" aria-hidden="true">1</span>
+            <div class="flex min-w-0 flex-col gap-2">
+              <h3 class="text-[0.9rem] font-semibold tracking-[-0.01em] text-primary">How the moot runs</h3>
+              <ul class="flex flex-col gap-1.5 text-[0.84rem] leading-relaxed text-secondary">
+                <li>Two counsel argue before one AI bench. The bench opens the session the moment both seats are taken.</li>
+                <li>You hold the <strong class="font-semibold text-primary" data-brief-side>counsel</strong> seat. The petitioner opens; the respondent answers.</li>
+                <li>Put your case to the bench; your opponent answers; each of you may be asked to respond in turn.</li>
+                <li>The bench may cut in at any point. When it does, stop and answer the question it actually asked — nothing else.</li>
+                <li>When the argument is done, either counsel may press <strong class="font-semibold text-primary">Deliver ruling &amp; end</strong>; the bench then rules on what was argued here.</li>
+              </ul>
+            </div>
+          </li>
+
+          <li class="flex gap-3">
+            <span class="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border border-hairline bg-[var(--surface-sunken)] text-[0.72rem] font-semibold text-secondary" aria-hidden="true">2</span>
+            <div class="flex min-w-0 flex-col gap-2">
+              <h3 class="text-[0.9rem] font-semibold tracking-[-0.01em] text-primary">How to address the court and each other</h3>
+              <ul class="flex flex-col gap-1.5 text-[0.84rem] leading-relaxed text-secondary">
+                <li>Address the bench as <em>“My Lord”</em> or <em>“Your Lordship”</em> (or <em>“Your Honour”</em>), and begin with <em>“May it please the Court.”</em></li>
+                <li>Refer to your opponent as <em>“my learned friend”</em>, and to the other side as <em>“the petitioner”</em> or <em>“the respondent”</em>.</li>
+                <li>Signpost each submission — for example: <span class="text-primary">“May it please the Court. I appear for the Petitioner. The question before the Court is whether …”</span></li>
+              </ul>
+            </div>
+          </li>
+
+          <li class="flex gap-3">
+            <span class="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border border-hairline bg-[var(--surface-sunken)] text-[0.72rem] font-semibold text-secondary" aria-hidden="true">3</span>
+            <div class="flex min-w-0 flex-col gap-2">
+              <h3 class="text-[0.9rem] font-semibold tracking-[-0.01em] text-primary">What the bench will press you on</h3>
+              <ul class="flex flex-col gap-1.5 text-[0.84rem] leading-relaxed text-secondary">
+                <li>Lead with the provision involved and the words you rely on.</li>
+                <li>State the test first, then apply it to the material facts of this case.</li>
+                <li>Answer the question asked; do not wander off it — the bench will bring you back if you do.</li>
+                <li>Never invent a case or a section. If you cannot verify it, say so plainly.</li>
+                <li>Concede what is true, cleanly — and then defend everything that remains.</li>
+              </ul>
+            </div>
+          </li>
+
+          <li class="flex gap-3">
+            <span class="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border border-hairline bg-[var(--surface-sunken)] text-[0.72rem] font-semibold text-secondary" aria-hidden="true">4</span>
+            <div class="flex min-w-0 flex-col gap-2">
+              <h3 class="text-[0.9rem] font-semibold tracking-[-0.01em] text-primary">In this room</h3>
+              <ul class="flex flex-col gap-1.5 text-[0.84rem] leading-relaxed text-secondary">
+                <li>Take your seat; the moot begins once both counsel are seated.</li>
+                <li>A <strong class="font-semibold text-primary">Submission</strong> goes on the record — the bench and your opponent both see it. A <strong class="font-semibold text-primary">Quick note</strong> stays between counsel only. Press <strong class="font-semibold text-primary">⌘/Ctrl + Enter</strong> to send.</li>
+                <li>Your camera and mic are yours to run; argue by voice, by text, or both.</li>
+                <li><strong class="font-semibold text-primary">Ask the bench</strong> puts a question to the bench at any time.</li>
+                <li><strong class="font-semibold text-primary">Deliver ruling &amp; end</strong> asks the bench to rule and closes the moot.</li>
+              </ul>
+            </div>
+          </li>
+        </ol>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 border-t border-hairline bg-[var(--surface-glass-subtle)] px-5 py-3.5 sm:px-6">
+        <span class="text-[0.72rem] text-tertiary">Press Esc to close — reopen it any time from <em>Courtroom brief</em>.</span>
+        <button type="button" data-brief-close class="{{ btn('primary', 'md') }}">{{ icon('gavel', 'size-4') }} I am ready</button>
+      </div>
     </div>
   </div>
 </div>

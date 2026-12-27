@@ -26,6 +26,10 @@
     return window.matchMedia("(prefers-color-scheme: dark)").matches;
   }
 
+  function prefersReduced() {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
   function readTheme() {
     try {
       var raw = window.localStorage.getItem(THEME_KEY);
@@ -74,27 +78,92 @@
   /* ------------------------------------------------------------------ */
 
   var state = { theme: readTheme() || "system" };
+  var themeTimer = null;
+  var themeReady = false;
 
-  function applyTheme(choice, persist) {
+  /* Briefly turns on a colour cross-fade on <html> so a palette swap glides
+     from light to dark rather than snapping. Removed once the fade is done,
+     and never applied on the first paint. */
+  function flashThemeTransition() {
+    var root = document.documentElement;
+    root.classList.add("theme-transition");
+    if (themeTimer) window.clearTimeout(themeTimer);
+    themeTimer = window.setTimeout(function () {
+      root.classList.remove("theme-transition");
+      themeTimer = null;
+    }, 360);
+  }
+
+  /* Centre of the control that was pressed, used as the origin of the
+     circular reveal. Falls back to the top-right corner when there is none
+     (for example when the operating system switches the scheme). */
+  function originOf(node) {
+    if (node && node.getBoundingClientRect) {
+      var rect = node.getBoundingClientRect();
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    }
+    return { x: window.innerWidth, y: 0 };
+  }
+
+  /* Primes the circular reveal: sets the origin, the distance needed to cover
+     the viewport, and a soft feather on <html>. The wipe itself is animated
+     in CSS (see the ::view-transition-new(root) rules) so it stays on the
+     compositor and moves gently. */
+  function primeThemeReveal(origin) {
+    var root = document.documentElement;
+    var x = origin ? origin.x : window.innerWidth;
+    var y = origin ? origin.y : 0;
+    var radius = Math.hypot(
+      Math.max(x, window.innerWidth - x),
+      Math.max(y, window.innerHeight - y),
+    );
+    root.style.setProperty("--br-x", x + "px");
+    root.style.setProperty("--br-y", y + "px");
+    root.style.setProperty("--br-max", radius + "px");
+    /* A wide feathered edge so the circle melts in instead of cutting. */
+    root.style.setProperty("--br-feather", Math.round(radius * 0.5) + "px");
+  }
+
+  function applyTheme(choice, persist, origin) {
     state.theme = choice;
     var applied = resolveTheme(choice);
-    document.documentElement.setAttribute("data-theme", applied);
+    var root = document.documentElement;
+    var changed = themeReady && root.getAttribute("data-theme") !== applied;
 
-    if (persist) {
-      try {
-        window.localStorage.setItem(THEME_KEY, choice);
-      } catch (e) {
-        /* the choice simply will not persist */
+    /* Commit the new palette, and persist the choice when asked. */
+    function commit() {
+      root.setAttribute("data-theme", applied);
+      if (persist) {
+        try {
+          window.localStorage.setItem(THEME_KEY, choice);
+        } catch (e) {
+          /* the choice simply will not persist */
+        }
+        if (document.body && document.body.dataset.signedIn === "true") {
+          fetch("/api/auth/me", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ preferences: { theme: choice } }),
+          }).catch(function () {});
+        }
       }
-      if (document.body && document.body.dataset.signedIn === "true") {
-        fetch("/api/auth/me", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ preferences: { theme: choice } }),
-        }).catch(function () {});
+      reflectTheme();
+    }
+
+    /* Preferred path: a soft circle sweeping the new theme across the page. */
+    if (changed && !prefersReduced() && typeof document.startViewTransition === "function") {
+      try {
+        primeThemeReveal(origin);
+        document.startViewTransition(commit);
+        return;
+      } catch (e) {
+        /* fall through to the plain cross-fade */
       }
     }
-    reflectTheme();
+
+    /* Fallback: a soft cross-fade of the palette. */
+    if (changed) flashThemeTransition();
+    commit();
   }
 
   function reflectTheme() {
@@ -120,7 +189,7 @@
 
     qsa("[data-theme-value]").forEach(function (node) {
       node.addEventListener("click", function () {
-        applyTheme(node.getAttribute("data-theme-value"), true);
+        applyTheme(node.getAttribute("data-theme-value"), true, originOf(node));
       });
     });
 
@@ -128,7 +197,7 @@
       node.addEventListener("click", function () {
         var index = THEME_ORDER.indexOf(state.theme);
         var next = THEME_ORDER[(index + 1) % THEME_ORDER.length];
-        applyTheme(next, true);
+        applyTheme(next, true, originOf(node));
       });
     });
 
@@ -138,6 +207,9 @@
     };
     if (query.addEventListener) query.addEventListener("change", onChange);
     else if (query.addListener) query.addListener(onChange);
+
+    /* From here on, palette changes are animated. */
+    themeReady = true;
   }
 
   /* ------------------------------------------------------------------ */
@@ -150,22 +222,26 @@
       var panel = root.querySelector("[data-menu-panel]");
       if (!trigger || !panel) return;
 
+      /* Open state lives on a class so the panel can animate both ways. */
+      var isOpen = function () {
+        return panel.classList.contains("is-open");
+      };
       var close = function () {
-        panel.hidden = true;
+        panel.classList.remove("is-open");
         trigger.setAttribute("aria-expanded", "false");
       };
       var open = function () {
-        panel.hidden = false;
+        panel.classList.add("is-open");
         trigger.setAttribute("aria-expanded", "true");
       };
 
       trigger.addEventListener("click", function (event) {
         event.stopPropagation();
-        if (panel.hidden) open();
-        else close();
+        if (isOpen()) close();
+        else open();
       });
       document.addEventListener("mousedown", function (event) {
-        if (!panel.hidden && !root.contains(event.target)) close();
+        if (isOpen() && !root.contains(event.target)) close();
       });
       document.addEventListener("keydown", function (event) {
         if (event.key === "Escape") close();
@@ -181,8 +257,13 @@
     var openIcon = toggle.querySelector('[data-nav-icon="open"]');
     var closeIcon = toggle.querySelector('[data-nav-icon="close"]');
 
+    /* Open state lives on a class so the panel can animate both ways. */
+    var isOpen = function () {
+      return panel.classList.contains("is-open");
+    };
+
     var setOpen = function (open) {
-      panel.hidden = !open;
+      panel.classList.toggle("is-open", open);
       toggle.setAttribute("aria-expanded", open ? "true" : "false");
       toggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
       if (openIcon) openIcon.classList.toggle("hidden", open);
@@ -190,7 +271,22 @@
     };
 
     toggle.addEventListener("click", function () {
-      setOpen(panel.hidden);
+      setOpen(!isOpen());
+    });
+
+    /* A chosen destination, Escape, or a press outside all close the menu. */
+    qsa("a", panel).forEach(function (link) {
+      link.addEventListener("click", function () {
+        setOpen(false);
+      });
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && isOpen()) setOpen(false);
+    });
+    document.addEventListener("mousedown", function (event) {
+      if (isOpen() && !panel.contains(event.target) && !toggle.contains(event.target)) {
+        setOpen(false);
+      }
     });
   }
 

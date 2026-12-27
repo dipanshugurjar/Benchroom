@@ -40,33 +40,11 @@
     return n + " " + (n === 1 ? singular : singular + "s");
   }
 
-  /* Badge class strings, mirroring `partials/ui.html`'s `badge_cls`. */
-  var BADGE_BASE =
-    "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[0.7rem] font-medium leading-none tracking-[0.01em]";
-  var TONES = {
-    neutral: "text-secondary border-hairline bg-[var(--surface-sunken)]",
-    accent:
-      "text-[color-mix(in_oklab,var(--accent)_82%,var(--text-primary))] border-[color-mix(in_oklab,var(--accent)_34%,transparent)] bg-[var(--accent-soft)]",
-    positive:
-      "text-[color-mix(in_oklab,#3a5748_82%,var(--text-primary))] border-[color-mix(in_oklab,#3a5748_34%,transparent)] bg-[color-mix(in_oklab,#3a5748_12%,transparent)]",
-    caution:
-      "text-[color-mix(in_oklab,#8a6531_82%,var(--text-primary))] border-[color-mix(in_oklab,#8a6531_34%,transparent)] bg-[color-mix(in_oklab,#8a6531_12%,transparent)]",
-  };
-  function badge(tone) {
-    return BADGE_BASE + " " + (TONES[tone] || TONES.neutral);
-  }
-  function toneForDifficulty(difficulty) {
-    if (difficulty === "Beginner") return "positive";
-    if (difficulty === "Advanced") return "caution";
-    if (difficulty === "Senior Counsel") return "accent";
-    return "neutral";
-  }
-
-  var ARROW =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="size-4 shrink-0 text-tertiary transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-secondary"><path d="M5 12h13M13 7l5 5-5 5"/></svg>';
-
   /* ------------------------------------------------------------------ */
-  /* Case picker — debounced search against /api/cases                   */
+  /* Case picker — instant client-side search + category filtering       */
+  /*                                                                     */
+  /* The full list is rendered on the server, so filtering happens over   */
+  /* those rows with no network round-trip — no spinner, no flicker.      */
   /* ------------------------------------------------------------------ */
 
   function initPicker() {
@@ -75,107 +53,66 @@
 
     var input = root.querySelector("[data-picker-search]");
     var rows = root.querySelector("[data-picker-rows]");
-    var loading = root.querySelector("[data-picker-loading]");
     var empty = root.querySelector("[data-picker-empty]");
     var count = root.querySelector("[data-picker-count]");
     var clear = root.querySelector("[data-picker-clear]");
+    var chips = qsa("[data-picker-chip]", root);
     if (!input || !rows) return;
 
-    var timer = 0;
-    var generation = 0;
+    var activeCategory = "";
 
-    function show(node, on) {
-      if (node) node.classList.toggle("hidden", !on);
+    function matches(row, query) {
+      var category = row.getAttribute("data-category") || "";
+      if (activeCategory && category !== activeCategory) return false;
+      if (!query) return true;
+      var haystack = row.getAttribute("data-search") || "";
+      return haystack.indexOf(query) !== -1;
     }
 
-    function rowHtml(row) {
-      return (
-        '<a href="/practice?case=' +
-        encodeURIComponent(row.slug) +
-        '" class="glass group flex items-center gap-4 rounded-2xl p-4 transition-colors duration-200 sm:p-5 hover:bg-[var(--surface-glass-strong)]">' +
-        '<div class="min-w-0 flex-1">' +
-        '<p class="truncate text-[0.95rem] font-semibold tracking-[-0.02em] text-primary">' +
-        esc(row.shortTitle) +
-        "</p>" +
-        '<p class="mt-0.5 truncate text-[0.76rem] text-tertiary">' +
-        esc(row.citation) +
-        " · " +
-        esc(row.primaryCategory) +
-        "</p>" +
-        '<div class="mt-2 flex flex-wrap items-center gap-2">' +
-        '<span class="' +
-        badge("neutral") +
-        '">' +
-        esc(row.year) +
-        "</span>" +
-        '<span class="' +
-        badge(toneForDifficulty(row.difficulty)) +
-        '">' +
-        esc(row.difficulty) +
-        "</span>" +
-        "</div></div>" +
-        ARROW +
-        "</a>"
-      );
+    function apply() {
+      var query = input.value.trim().toLowerCase();
+      var visible = 0;
+      qsa("[data-picker-row]", rows).forEach(function (row) {
+        var show = matches(row, query);
+        row.classList.toggle("hidden", !show);
+        if (show) visible++;
+      });
+      var none = visible === 0;
+      if (count) count.textContent = pluralise(visible, "case");
+      if (empty) empty.classList.toggle("hidden", !none);
+      rows.classList.toggle("hidden", none);
     }
 
-    function search(query) {
-      var token = ++generation;
-      show(loading, true);
-      show(empty, false);
-      if (count) count.textContent = "Searching…";
-
-      var path = "/api/cases" + (query ? "?q=" + encodeURIComponent(query) : "");
-
-      window.benchroom
-        .api(path)
-        .then(function (data) {
-          if (token !== generation) return;
-          var list = (data && data.results) || [];
-          show(loading, false);
-          if (!list.length) {
-            rows.innerHTML = "";
-            show(rows, false);
-            show(empty, true);
-            if (count) count.textContent = pluralise(0, "case");
-            return;
-          }
-          show(empty, false);
-          show(rows, true);
-          var html = "";
-          for (var i = 0; i < list.length; i++) html += rowHtml(list[i]);
-          rows.innerHTML = html;
-          if (count) count.textContent = pluralise(list.length, "case");
-        })
-        .catch(function () {
-          if (token !== generation) return;
-          show(loading, false);
-          rows.innerHTML = "";
-          show(rows, false);
-          show(empty, true);
-          if (count) count.textContent = pluralise(0, "case");
-        });
+    function selectChip(chip) {
+      activeCategory = chip.getAttribute("data-category") || "";
+      chips.forEach(function (node) {
+        node.setAttribute("aria-pressed", node === chip ? "true" : "false");
+      });
     }
 
-    input.addEventListener("input", function () {
-      var query = input.value.trim();
-      window.clearTimeout(timer);
-      timer = window.setTimeout(function () {
-        search(query);
-      }, 220);
+    input.addEventListener("input", apply);
+
+    chips.forEach(function (chip) {
+      chip.addEventListener("click", function () {
+        selectChip(chip);
+        apply();
+      });
     });
 
     if (clear) {
       clear.addEventListener("click", function () {
         input.value = "";
+        if (chips[0]) selectChip(chips[0]);
+        apply();
         try {
           input.focus();
         } catch (e) {
           /* focus is best-effort */
         }
-        search("");
       });
     }
+
+    apply();
   }
 
   /* ------------------------------------------------------------------ */

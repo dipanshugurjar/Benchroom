@@ -14,7 +14,7 @@
 {% macro is_active(href) -%}{{ 'true' if (current_path == href or (href != '/' and current_path.startswith(href ~ '/'))) else 'false' }}{%- endmacro %}
 
 <header class="sticky top-0 z-40 px-4 pt-3 sm:px-6 sm:pt-4">
-  <div class="glass-strong mx-auto flex h-14 w-full max-w-6xl items-center gap-4 rounded-full px-4 sm:h-16 sm:px-5">
+  <div class="glass-capsule mx-auto flex h-14 w-full max-w-6xl items-center gap-4 rounded-full px-4 sm:h-16 sm:px-5">
     <a href="/" aria-label="Benchroom home" class="shrink-0">
       <span class="inline-flex items-center gap-2.5">
         <svg viewBox="0 0 32 32" fill="none" aria-hidden="true" class="size-6">
@@ -38,7 +38,7 @@
 
     <div class="ml-auto flex items-center gap-2">
       <div class="hidden md:block">
-        <div role="radiogroup" aria-label="Colour theme" class="inline-flex gap-0.5 rounded-full border border-hairline bg-[var(--surface-glass-subtle)] p-0.5">
+        <div role="radiogroup" aria-label="Colour theme" class="glass-capsule inline-flex gap-0.5 rounded-full p-0.5">
           {% for t in theme_order %}
           <button type="button" role="radio" data-theme-value="{{ t.value }}" aria-checked="false" aria-label="{{ t.label }}" title="{{ t.label }}"
                   data-active-class="grid size-7 place-items-center rounded-full transition-colors duration-200 bg-[var(--surface-solid)] text-primary shadow-[var(--shadow-ambient)]"
@@ -52,7 +52,7 @@
       {% if user %}
       <div class="relative" data-menu-root>
         <button type="button" data-menu-trigger aria-haspopup="menu" aria-expanded="false"
-                class="inline-flex items-center gap-2 rounded-full border border-hairline bg-[var(--surface-glass-subtle)] py-1 pl-1 pr-2.5 text-[0.82rem] font-medium text-primary transition-colors hover:border-hairline-strong">
+                class="glass-capsule inline-flex items-center gap-2 rounded-full py-1 pl-1 pr-2.5 text-[0.82rem] font-medium text-primary transition-colors hover:border-hairline-strong">
           <span class="grid size-7 place-items-center rounded-full bg-[var(--surface-sunken)] text-[0.68rem] font-semibold text-secondary">
             {% if user.name|initials %}{{ user.name|initials }}{% else %}{{ icon('user', 'size-3.5') }}{% endif %}
           </span>
@@ -60,8 +60,8 @@
           {{ icon('chevron-down', 'size-3.5 text-tertiary') }}
         </button>
 
-        <div role="menu" data-menu-panel hidden
-             class="glass-strong absolute right-0 top-[calc(100%+0.5rem)] z-50 w-60 animate-fade overflow-hidden rounded-xl p-1.5">
+        <div role="menu" data-menu-panel
+             class="glass-capsule absolute right-0 top-[calc(100%+0.5rem)] z-50 w-60 overflow-hidden rounded-xl p-1.5">
           <div class="border-b border-hairline px-3 py-2.5">
             <p class="truncate text-[0.85rem] font-medium text-primary">{{ user.name }}</p>
             <p class="truncate text-[0.75rem] text-tertiary">{{ user.email }}</p>
@@ -96,15 +96,15 @@
       <a href="{{ '/practice' if user else '/signup' }}" class="{{ btn('primary', 'sm', 'hidden sm:inline-flex') }}">Start Mooting</a>
 
       <button type="button" data-mobile-toggle aria-expanded="false" aria-controls="mobile-nav" aria-label="Open menu"
-              class="{{ btn('ghost', 'icon', 'md:hidden') }}">
+              class="{{ btn('glass', 'icon', 'md:hidden') }}">
         <span data-nav-icon="open"><svg viewBox="0 0 24 24" class="size-[18px]" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg></span>
         <span data-nav-icon="close" class="hidden">{{ icon('close', 'size-[18px]') }}</span>
       </button>
     </div>
   </div>
 
-  <div id="mobile-nav" data-mobile-panel hidden
-       class="glass-strong animate-fade mx-auto mt-2 w-full max-w-6xl overflow-hidden rounded-3xl md:hidden">
+  <div id="mobile-nav" data-mobile-panel
+       class="glass-capsule absolute inset-x-4 top-[calc(100%+0.5rem)] z-40 mx-auto max-w-6xl overflow-hidden rounded-3xl sm:inset-x-6 md:hidden">
     <nav aria-label="Mobile" class="mx-auto flex w-full max-w-6xl flex-col gap-1 px-4 py-3">
       {% for item in nav %}
       <a href="{{ item.href }}"{% if is_active(item.href) == 'true' %} aria-current="page"{% endif %}

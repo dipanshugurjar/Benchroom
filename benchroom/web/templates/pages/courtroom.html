@@ -14,7 +14,22 @@
 {% set wants_camera = config.mode == 'voice-camera' %}
 {% set limit_seconds = config.durationMinutes * 60 %}
 {% set demo = status.ai.engine == 'demo' %}
+{% set judge_side = config.aiRole in ('presiding-judge', 'judicial-bench', 'full-courtroom') %}
+{% set carries_burden = config.userRole in ('petitioner', 'prosecution') %}
+{% set party_noun = {'petitioner': 'the petitioner', 'prosecution': 'the prosecution', 'respondent': 'the respondent', 'defence': 'the defence'}[config.userRole] %}
+{% set other_party = {'petitioner': 'the respondent', 'prosecution': 'the defence', 'respondent': 'the petitioner', 'defence': 'the prosecution'}[config.userRole] %}
 {% set CONTROL = 'w-full rounded-xl border border-hairline bg-[var(--surface-solid)] px-3.5 py-2.5 text-[0.9rem] text-primary transition-[border-color,box-shadow] duration-200 placeholder:text-tertiary focus:border-[color-mix(in_oklab,var(--accent)_50%,var(--hairline))] focus:outline-none disabled:opacity-50' %}
+
+{# One numbered section of the Courtroom brief. #}
+{% macro brief_section(n, title) -%}
+<li class="flex gap-3">
+  <span class="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border border-hairline bg-[var(--surface-sunken)] text-[0.72rem] font-semibold text-secondary" aria-hidden="true">{{ n }}</span>
+  <div class="flex min-w-0 flex-col gap-2">
+    <h3 class="text-[0.9rem] font-semibold tracking-[-0.01em] text-primary">{{ title }}</h3>
+    {{ caller() }}
+  </div>
+</li>
+{%- endmacro %}
 
 {% macro render_turn(turn) -%}
 {% set is_user = turn.role == 'user' %}
@@ -118,6 +133,11 @@
             <div class="flex flex-col gap-1">
               <dt class="text-[0.68rem] font-medium uppercase tracking-[0.14em] text-tertiary">Ranged against</dt>
               <dd class="text-[0.9rem] font-medium text-primary">{{ AI_ROLE_LABELS[config.aiRole] }}</dd>
+              {% if config.aiRole == 'full-courtroom' %}
+              <dd class="text-[0.78rem] leading-relaxed text-tertiary">A presiding judge, a broad bench and opposing counsel. The Bench will interrupt and demand your authority; opposing counsel will press the contrary case.</dd>
+              {% elif config.aiRole in ('presiding-judge', 'judicial-bench') %}
+              <dd class="text-[0.78rem] leading-relaxed text-tertiary">The Bench will interrupt when you leave the question, insist on an answer to the question actually asked, and call on you to produce the provision or authority behind each claim.</dd>
+              {% endif %}
             </div>
             <div class="flex flex-col gap-1">
               <dt class="text-[0.68rem] font-medium uppercase tracking-[0.14em] text-tertiary">Difficulty</dt>
@@ -341,6 +361,9 @@
               <span data-camera-label>Camera off</span>
             </button>
 
+            <button type="button" data-brief-open class="{{ btn('secondary', 'md', 'w-full') }}">
+              {{ icon('scales', 'size-4') }} Courtroom brief
+            </button>
             <button type="button" data-view-transcript class="{{ btn('secondary', 'md', 'w-full') }}">
               {{ icon('transcript', 'size-4') }} View transcript
             </button>
@@ -418,6 +441,91 @@
         </div>
       </div>
     </aside>
+  </div>
+
+  {# Courtroom brief — the note that greets counsel on entry ------- #}
+  <div data-brief-modal class="fixed inset-0 z-[60] hidden"
+       data-open-class="fixed inset-0 z-[60] flex items-end justify-center p-3 sm:items-center sm:p-6"
+       data-closed-class="fixed inset-0 z-[60] hidden">
+    <div class="absolute inset-0 animate-fade bg-[color-mix(in_oklab,var(--surface-page)_62%,#000)] backdrop-blur-md" data-brief-backdrop></div>
+    <div class="glass-strong sheen relative flex max-h-[90vh] w-full max-w-2xl animate-rise flex-col overflow-hidden rounded-2xl" role="dialog" aria-modal="true" aria-labelledby="brief-title">
+      <div class="flex items-start justify-between gap-4 border-b border-hairline px-5 py-4 sm:px-6">
+        <div class="flex min-w-0 flex-col gap-1">
+          <p class="{{ eyebrow_cls() }}">Before you speak</p>
+          <h2 id="brief-title" class="text-[1.05rem] font-semibold tracking-[-0.02em] text-primary">Courtroom brief</h2>
+          <p class="text-[0.82rem] leading-relaxed text-secondary">
+            You appear as <strong class="font-semibold text-primary">{{ ROLE_LABELS[config.userRole] }}</strong>
+            {{ 'before the' if judge_side else 'against' }}
+            <strong class="font-semibold text-primary">{{ AI_ROLE_LABELS[config.aiRole] }}</strong>
+            · {{ config.difficulty }} · {{ MODE_LABELS[config.mode] }}
+          </p>
+        </div>
+        <button type="button" data-brief-close class="{{ btn('ghost', 'icon') }}" aria-label="Close the brief">{{ icon('close', 'size-4') }}</button>
+      </div>
+
+      <div class="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+        <ol class="flex flex-col gap-5">
+          {% call brief_section(1, 'How the court runs') %}
+          <ul class="flex flex-col gap-1.5 text-[0.84rem] leading-relaxed text-secondary">
+            {% if carries_burden %}
+            <li>You appear for {{ party_noun }}, which carries the burden — so you open the case.</li>
+            {% else %}
+            <li>You appear for {{ party_noun }}. The other side opens; you answer.</li>
+            {% endif %}
+            <li>Order of business: appearances, then your opening, then the {{ case_data.issues|length|pluralise('issue') }} before the court, then questions, then your submissions, then close.</li>
+            {% if judge_side %}
+            <li>The Bench may interrupt at any time. When it does, stop mid-sentence and answer the question it actually asked — nothing else.</li>
+            {% else %}
+            <li>There is no judge in this room: it is advocate against advocate. Your opponent will press the contrary case and test your answers.</li>
+            {% endif %}
+            <li>Press <strong class="font-semibold text-primary">End session</strong> when you are done; you are then taken to your scored evaluation.</li>
+          </ul>
+          {% endcall %}
+
+          {% call brief_section(2, 'How to address the court') %}
+          <ul class="flex flex-col gap-1.5 text-[0.84rem] leading-relaxed text-secondary">
+            {% if judge_side %}
+            <li>Address the bench as <em>“My Lord”</em> or <em>“Your Lordship”</em> (or <em>“Your Honour”</em>), and begin with <em>“May it please the Court.”</em></li>
+            <li>Refer to the other advocate as <em>“my learned friend”</em>, and to the other side as <em>“{{ other_party }}”</em>.</li>
+            {% else %}
+            <li>There is no bench to address. Refer to your opponent as <em>“my learned friend”</em>, and to the other side as <em>“{{ other_party }}”</em>.</li>
+            {% endif %}
+            <li>Open each submission with an appearance or a signpost — for example: <span class="text-primary">“May it please the Court. I appear for {{ party_noun }}. The question before the Court is whether …”</span></li>
+          </ul>
+          {% endcall %}
+
+          {% call brief_section(3, 'What the Bench will press you on' if judge_side else 'What your opponent will exploit') %}
+          <ul class="flex flex-col gap-1.5 text-[0.84rem] leading-relaxed text-secondary">
+            <li>Lead with the provision involved and the words you rely on.</li>
+            <li>State the test first, then apply it to the material facts of this case.</li>
+            <li>Answer the question asked; do not wander off it.{% if judge_side %} The Bench will bring you back if you do.{% endif %}</li>
+            <li>Never invent a case or a section. If you cannot verify it, say so plainly.</li>
+            {% if judge_side %}
+            <li>Concede what is true, cleanly — and then defend everything that remains.</li>
+            {% else %}
+            <li>Do not overstate. Your opponent will seize on any claim you cannot support.</li>
+            {% endif %}
+          </ul>
+          {% endcall %}
+
+          {% call brief_section(4, 'In this room') %}
+          <ul class="flex flex-col gap-1.5 text-[0.84rem] leading-relaxed text-secondary">
+            <li>{% if is_voice %}Speak, or type — your submission is sent the moment you pause, and you can type at any time.{% else %}Type your submission; <strong class="font-semibold text-primary">Enter</strong> sends, <strong class="font-semibold text-primary">Shift+Enter</strong> adds a line.{% endif %}</li>
+            <li>The clock starts when you press <strong class="font-semibold text-primary">Start</strong>{% if limit_seconds %} — you have {{ limit_seconds|clock }}{% endif %}.</li>
+            {% if judge_side %}
+            <li><strong class="font-semibold text-primary">Interrupt</strong> stops the bench mid-sentence so you can take the floor.</li>
+            {% endif %}
+            <li>Anything you write under <em>Argument notes</em> is kept with this session.</li>
+          </ul>
+          {% endcall %}
+        </ol>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 border-t border-hairline bg-[var(--surface-glass-subtle)] px-5 py-3.5 sm:px-6">
+        <span class="text-[0.72rem] text-tertiary">Press Esc to close — reopen it any time from <em>Courtroom brief</em>.</span>
+        <button type="button" data-brief-close class="{{ btn('primary', 'md') }}">{{ icon('gavel', 'size-4') }} I am ready</button>
+      </div>
+    </div>
   </div>
 
   {# Transcript modal ------------------------------------------------- #}

@@ -8,12 +8,14 @@ secret can never leak to the other side.
 
 from __future__ import annotations
 
+import hmac
 import secrets
 import time
 from typing import Any
 
+from ..ai.demo_engine import DEMO_ENGINE_DISCLOSURE
 from ..ai.live_judge import LIVE_JUDGE_ID, judge_interject, judge_opening, judge_ruling
-from ..config import settings
+from ..ai.provider import describe_provider
 from ..domain import LIVE_SIDE_LABELS, LIVE_SIDES, now_iso, parse_iso
 from ..storage import random_id
 from .repo import (
@@ -35,38 +37,10 @@ from .signaling import (
 
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
-# The demo-engine module is not part of this port; the disclosure string is
-# reproduced here so the join notice stays faithful to `demo-engine.ts`.
-DEMO_ENGINE_DISCLOSURE = (
-    "Demo mode is active: no AI credential is configured, so turns are composed "
-    "by Benchroom's deterministic engine from the verified case material and from "
-    "what you actually wrote. It is not a language model and its questions are "
-    "drawn from a fixed set. Add an API key to enable live AI."
-)
-
 
 def _epoch_ms(value: str | None) -> int:
     dt = parse_iso(value)
     return int(dt.timestamp() * 1000) if dt else 0
-
-
-def _current_engine() -> str:
-    """The engine a new room starts on: ``live`` when a credential is configured.
-
-    Mirrors ``describeProvider().engine`` from ``provider.ts``. The provider
-    module is not part of this port, so the environment is inspected directly.
-    """
-    requested = (settings.ai_provider or "auto").lower()
-    has_openai = bool(settings.openai_api_key)
-    has_groq = bool(settings.groq_api_key)
-    has_anthropic = bool(settings.anthropic_api_key)
-    if requested == "openai":
-        return "live" if has_openai else "demo"
-    if requested == "groq":
-        return "live" if has_groq else "demo"
-    if requested == "anthropic":
-        return "live" if has_anthropic else "demo"
-    return "live" if (has_openai or has_anthropic or has_groq) else "demo"
 
 
 def _generate_room_code(length: int = 6) -> str:
@@ -171,7 +145,7 @@ async def create_room(input: dict[str, Any]) -> dict[str, Any]:
             "hostId": host["id"],
             "participants": [host],
             "coveredIssueIds": [],
-            "engine": _current_engine(),
+            "engine": describe_provider().engine,
         }
     )
 
@@ -183,7 +157,7 @@ def authenticate(room: dict[str, Any], participant_id: str | None, secret: str |
     if not participant_id or not secret:
         return None
     for p in room["participants"]:
-        if p["id"] == participant_id and p["secret"] == secret:
+        if p["id"] == participant_id and hmac.compare_digest(p["secret"], secret):
             return p
     return None
 
