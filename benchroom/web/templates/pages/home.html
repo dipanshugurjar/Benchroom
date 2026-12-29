@@ -6,6 +6,7 @@
 
 {% block head %}
 <link rel="stylesheet" href="/static/landing.css" />
+<link rel="stylesheet" href="/static/guide.css" />
 {% endblock %}
 
 {% block content %}
@@ -35,15 +36,22 @@
         </p>
 
         <div class="flex flex-wrap items-center gap-3">
-          <a href="/practice" data-lp-magnetic class="{{ btn('primary', 'lg', 'lp-magnetic') }}">
+          <a href="/practice" data-lp-magnetic data-guide="start" class="{{ btn('primary', 'lg', 'lp-magnetic') }}">
             Start Mooting
             {{ icon('arrow-right', 'size-[18px]') }}
           </a>
-          <a href="/live" class="{{ btn('secondary', 'lg') }}">
+          <a href="/live" data-guide="live" class="{{ btn('secondary', 'lg') }}">
             {{ icon('scales', 'size-[18px]') }}
-            Live 1v1
+            <span class="inline-flex items-center gap-1.5">
+              Live 1v1
+              <span class="lp-live-dot" data-live-dot hidden aria-hidden="true"></span>
+            </span>
           </a>
-          <a href="/cases" class="{{ btn('secondary', 'lg') }}">Explore Cases</a>
+          <a href="/cases" data-guide="cases" class="{{ btn('secondary', 'lg') }}">Explore Cases</a>
+          <button type="button" data-guide-open class="{{ btn('ghost', 'lg') }}">
+            {{ icon('sparkle', 'size-[18px]') }}
+            Take the tour
+          </button>
         </div>
 
         <dl class="mt-2 flex flex-wrap gap-x-8 gap-y-3">
@@ -81,6 +89,13 @@
                   <span class="animate-pulse-slow size-1.5 rounded-full bg-[var(--accent)]"></span>
                   AI judge
                 </span>
+              </div>
+
+              {# Live 1v1 activity — shown only while a live session is in progress. #}
+              <div class="lp-live-strip" data-live-now hidden>
+                <span class="lp-live-dot" aria-hidden="true"></span>
+                <p class="lp-live-strip__text"><span data-live-count-text>Live 1v1 in progress</span></p>
+                <a href="/live" class="lp-live-strip__cta">Join the lobby</a>
               </div>
 
               {# AI role selector #}
@@ -206,7 +221,7 @@
 </section>
 
 {# How it works -------------------------------------------------- #}
-<section class="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
+<section class="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 sm:py-24" data-guide="loop">
   <div class="reveal" data-reveal data-variant="up" data-repeat="true">
     <div class="flex flex-col gap-3">
       <div class="flex flex-col gap-3">
@@ -318,7 +333,7 @@
 </section>
 
 {# Closing call to action --------------------------------------- #}
-<section class="mx-auto w-full max-w-6xl px-4 pb-20 sm:px-6 sm:pb-28">
+<section class="mx-auto w-full max-w-6xl px-4 pb-20 sm:px-6 sm:pb-28" data-guide="cta">
   <div class="reveal" data-reveal data-variant="scale" data-repeat="true">
     <div class="lp-halo">
       <div class="{{ card_cls(strong=True, extra='spotlight flex flex-col items-center gap-5 px-6 py-12 text-center sm:px-10') }}">
@@ -347,9 +362,54 @@
   </div>
 </section>
 
+{# First-run guide — a spotlight tour that walks a new visitor to their first moot. #}
+<script type="application/json" data-guide-steps>
+[
+  {
+    "tag": "Welcome",
+    "title": "Welcome to Benchroom",
+    "body": "This is where you'll argue real Indian cases. Here's the whole path — from picking a case to taking your seat in the courtroom. Move with the arrow keys, or use the buttons below.",
+    "target": null
+  },
+  {
+    "tag": "Start",
+    "title": "Start mooting",
+    "body": "Everything begins here. Press Start Mooting to open the practice setup — you can try your first session without an account.",
+    "target": "[data-guide='start']"
+  },
+  {
+    "tag": "Library",
+    "title": "Pick your case",
+    "body": "Prefer to choose first? Explore Cases lets you browse landmark judgments by area of law, difficulty and year, and read the material facts and issues.",
+    "target": "[data-guide='cases']"
+  },
+  {
+    "tag": "The loop",
+    "title": "How a moot runs",
+    "body": "Every session follows four steps: choose a case, take your side, argue with the AI judge in text or by voice, then read your scorecard out of 100.",
+    "target": "[data-guide='loop']"
+  },
+  {
+    "tag": "Live",
+    "title": "Or argue a real person",
+    "body": "When you're ready for a live opponent, Live 1v1 seats you opposite another counsel in real time — with video, and a judge in the room.",
+    "target": "[data-guide='live']"
+  },
+  {
+    "tag": "Ready",
+    "title": "Take your seat",
+    "body": "That's the path. Press Start Mooting whenever you're ready and the courtroom opens. You can replay this tour any time from \u201cTake the tour\u201d.",
+    "target": "[data-guide='cta']"
+  }
+]
+</script>
+{% set guide_key = 'benchroom-guide-landing-v1' %}
+{% set guide_cta = 'Enter the courtroom' %}
+{% include "partials/guide.html" %}
 {% endblock %}
 
 {% block scripts %}
 <script src="/static/landing.js" defer></script>
 <script src="/static/cases.js" defer></script>
+<script src="/static/guide.js" defer></script>
 {% endblock %}

@@ -15,6 +15,7 @@ from ...live.service import (
     ask_bench,
     authenticate,
     build_ruling,
+    count_active_sessions,
     create_room,
     end_room,
     join_room,
@@ -52,6 +53,15 @@ async def lobby():
         return ok({"rooms": rooms, "engine": describe_provider().engine})
     except Exception as err:  # noqa: BLE001
         return server_error(err, "live lobby list")
+
+
+@router.get("/live/presence")
+async def presence():
+    """A cheap count of live 1v1 sessions, for the site-wide live indicator."""
+    try:
+        return ok({"live": await count_active_sessions()})
+    except Exception as err:  # noqa: BLE001
+        return server_error(err, "live presence")
 
 
 @router.post("/live/rooms")

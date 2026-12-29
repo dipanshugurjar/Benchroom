@@ -278,6 +278,7 @@
       transcriptOpen: false,
       briefOpen: false,
       drawer: null,
+      view: null,
       cameraOn: Boolean(wantsCamera && config.cameraEnabled),
       speechSpeed: "natural",
       voices: [],
@@ -304,7 +305,7 @@
     var speakerLabel = qs("[data-speaker-label]", root);
     var interruptBtn = qs("[data-interrupt]", root);
     var welcomeEl = qs("[data-welcome]", root);
-    var startBtn = qs("[data-start]", root);
+    var startBtns = qsa("[data-start]", root);
     var conversationScroll = qs("[data-conversation-scroll]", root);
     var conversationInner = qs("[data-conversation-inner]", root);
     var conversationList = qs("[data-conversation-list]", root);
@@ -368,6 +369,26 @@
     var briefBackdrop = qs("[data-brief-backdrop]", root);
     var briefOpenBtn = qs("[data-brief-open]", root);
     var briefCloseBtns = qsa("[data-brief-close]", root);
+
+    /* Courtroom stage — labelled benches, a panel per bench, floating cards. */
+    var stageView = qs("[data-stage-view]", root);
+    var viewBtns = qsa("[data-view-btn]", root);
+    var stageWelcome = qs("[data-stage-welcome]", root);
+    var stagePanels = {
+      bench: qs('[data-panel-list="bench"]', root),
+      left: qs('[data-panel-list="left"]', root),
+      right: qs('[data-panel-list="right"]', root),
+    };
+    var stageMetas = {
+      bench: qs('[data-panel-meta="bench"]', root),
+      left: qs('[data-panel-meta="left"]', root),
+      right: qs('[data-panel-meta="right"]', root),
+    };
+    var stageCards = {
+      bench: qs('[data-card="bench"]', root),
+      left: qs('[data-card="left"]', root),
+      right: qs('[data-card="right"]', root),
+    };
 
     /* ------------------------------------------------------------------ */
     /* Small display toggles                                               */
@@ -552,6 +573,200 @@
       var has = stateApp.covered.length > 0;
       showFlex(coveredList, has);
       showBlock(coveredEmpty, !has);
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* The courtroom stage — benches, panels and floating cards            */
+    /* ------------------------------------------------------------------ */
+
+    /* Each turn is filed against one of three benches: the judicial bench,
+       the practitioner's own table (left) and the other side (right). The
+       practitioner's turns always belong to the left; an assistant turn
+       belongs to the bench or the opposing table depending on who spoke. */
+    function groupForTurn(turn) {
+      if (turn.role === "user") return "left";
+      return turn.speaker === "opposing-counsel" ? "right" : "bench";
+    }
+
+    /* A full-courtroom turn carries two voices in one string, each opened by
+       its own label ("The Bench:", "Opposing counsel:"). Split it so every
+       voice files into the bench that actually said it. */
+    function splitPersonae(text) {
+      var re = /(The Bench|Opposing counsel)\s*:/gi;
+      var marks = [];
+      var m;
+      while ((m = re.exec(text)) !== null) {
+        marks.push({ at: m.index, end: re.lastIndex, label: m[1] });
+      }
+      if (!marks.length) return null;
+      var parts = [];
+      for (var i = 0; i < marks.length; i += 1) {
+        var start = marks[i].end;
+        var stop = i + 1 < marks.length ? marks[i + 1].at : text.length;
+        var body = text.slice(start, stop).trim();
+        if (!body) continue;
+        var label = marks[i].label.trim();
+        parts.push({
+          group: /^the bench$/i.test(label) ? "bench" : "right",
+          label: label,
+          text: body,
+        });
+      }
+      return parts.length ? parts : null;
+    }
+
+    function isMultiVoice(turn) {
+      if (turn.role === "user") return false;
+      if (turn.speaker === "full-courtroom") return true;
+      return /(^|\n)\s*(The Bench|Opposing counsel)\s*:/i.test(turn.text || "");
+    }
+
+    /* Every utterance that belongs to one bench, oldest first. */
+    function entriesFor(group) {
+      var out = [];
+      for (var i = 0; i < stateApp.turns.length; i += 1) {
+        var turn = stateApp.turns[i];
+        if (isMultiVoice(turn)) {
+          var parts = splitPersonae(turn.text || "");
+          if (parts) {
+            for (var p = 0; p < parts.length; p += 1) {
+              if (parts[p].group !== group) continue;
+              out.push({
+                name: parts[p].label,
+                time: timeOf(turn.createdAt),
+                text: parts[p].text,
+                isUser: false,
+              });
+            }
+            continue;
+          }
+        }
+        if (groupForTurn(turn) !== group) continue;
+        out.push({
+          name: turn.speakerLabel || "",
+          time: timeOf(turn.createdAt),
+          text: turn.text || "",
+          isUser: turn.role === "user",
+        });
+      }
+      return out;
+    }
+
+    var EMPTY_PANEL = {
+      bench: "The bench has not spoken yet.",
+      left: "Your submissions will appear here as you make them.",
+      right: "The other side has not spoken yet.",
+    };
+
+    /* Captured before the first render so the meta line can fall back to the
+       label the server painted. */
+    var metaDefaults = {
+      bench: stageMetas.bench ? stageMetas.bench.textContent : "",
+      left: stageMetas.left ? stageMetas.left.textContent : "",
+      right: stageMetas.right ? stageMetas.right.textContent : "",
+    };
+
+    function panelHtml(entries, group) {
+      if (!entries.length) {
+        return '<p class="court-panel-empty">' + esc(EMPTY_PANEL[group]) + "</p>";
+      }
+      var html = "";
+      for (var i = 0; i < entries.length; i += 1) {
+        var entry = entries[i];
+        html +=
+          '<div class="court-item' +
+          (entry.isUser ? " is-user" : "") +
+          '">' +
+          '<div class="court-item-head">' +
+          '<span class="court-item-name">' +
+          esc(entry.name) +
+          "</span>" +
+          (entry.time ? '<span class="court-item-time">' + esc(entry.time) + "</span>" : "") +
+          "</div>" +
+          '<p class="court-item-text">' +
+          esc(entry.text) +
+          "</p>" +
+          "</div>";
+      }
+      return html;
+    }
+
+    function metaText(entries) {
+      var count = entries.length;
+      var last = entries[count - 1];
+      var words = count === 1 ? "1 statement" : count + " statements";
+      return last && last.time ? words + " · " + last.time : words;
+    }
+
+    function renderStage() {
+      if (!stageView) return;
+      var groups = ["bench", "left", "right"];
+      /* The session is "live" once counsel takes the floor; until then the
+         stage holds only the welcome prompt and the empty benches. */
+      var live = stateApp.running || stateApp.ended;
+      var sig =
+        stateApp.turns.length +
+        ":" +
+        (stateApp.turns.length ? stateApp.turns[stateApp.turns.length - 1].id : "") +
+        ":" +
+        (live ? "1" : "0");
+
+      for (var g = 0; g < groups.length; g += 1) {
+        var group = groups[g];
+        var entries = entriesFor(group);
+        var list = stagePanels[group];
+
+        if (list && list.getAttribute("data-sig") !== sig) {
+          list.setAttribute("data-sig", sig);
+          list.innerHTML = panelHtml(entries, group);
+          if (live) list.scrollTop = list.scrollHeight;
+        }
+
+        var meta = stageMetas[group];
+        if (meta) meta.textContent = entries.length ? metaText(entries) : metaDefaults[group];
+
+        var card = stageCards[group];
+        if (!card) continue;
+        var last = entries.length ? entries[entries.length - 1] : null;
+        var on = Boolean(last) && live;
+        card.classList.toggle("is-visible", on);
+        if (on) {
+          var nameEl = qs("[data-card-name]", card);
+          var textEl = qs("[data-card-text]", card);
+          if (nameEl) nameEl.textContent = last.name;
+          if (textEl) textEl.textContent = last.text;
+        }
+      }
+
+      showBlock(stageWelcome, !live);
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* View toggle — the stage and the transcript are two views of one room */
+    /* ------------------------------------------------------------------ */
+
+    function defaultView() {
+      /* The stage is a room: it needs the width. Phones open on the
+         transcript, which reads in a single column. */
+      return window.matchMedia("(min-width: 64rem)").matches ? "stage" : "transcript";
+    }
+
+    function setView(view) {
+      var next = view === "transcript" ? "transcript" : "stage";
+      stateApp.view = next;
+      showBlock(stageView, next === "stage");
+      showBlock(conversationScroll, next === "transcript");
+      for (var i = 0; i < viewBtns.length; i += 1) {
+        var button = viewBtns[i];
+        var on = button.getAttribute("data-view-btn") === next;
+        button.setAttribute("aria-pressed", on ? "true" : "false");
+        button.className =
+          "rounded-full px-3 py-1 text-[0.75rem] font-medium transition-colors duration-200 " +
+          (on
+            ? "bg-[var(--surface-solid)] text-primary shadow-[var(--shadow-ambient)]"
+            : "text-tertiary hover:text-secondary");
+      }
+      if (next === "transcript") maybeScroll();
     }
 
     /* ------------------------------------------------------------------ */
@@ -1295,15 +1510,12 @@
     }
 
     function takeNotes() {
-      var focus = function () {
+      /* The notes field lives in the session panel, so bring the panel up
+         first and focus the field once it has settled. */
+      setDrawer("right");
+      window.setTimeout(function () {
         if (notesEl) notesEl.focus();
-      };
-      if (window.matchMedia("(min-width: 1024px)").matches) {
-        focus();
-      } else {
-        setDrawer("right");
-        window.setTimeout(focus, 320);
-      }
+      }, 340);
     }
 
     function endSession() {
@@ -1378,19 +1590,20 @@
     function setDrawer(side) {
       ["left", "right"].forEach(function (s) {
         var aside = qs('[data-drawer="' + s + '"]', root);
-        var backdrop = qs('[data-drawer-backdrop="' + s + '"]', root);
         var open = side === s;
 
         if (aside) {
-          aside.classList.toggle("translate-x-0", open);
-          aside.classList.toggle("shadow-[var(--shadow-lifted)]", open);
-          aside.classList.toggle(s === "left" ? "-translate-x-full" : "translate-x-full", !open);
+          aside.classList.toggle("is-open", open);
+          aside.setAttribute("aria-hidden", open ? "false" : "true");
+          /* The scroll-reveal observer marks panel content visible while the
+             panel is still shut; force it so nothing opens blank. */
+          qsa("[data-reveal]", aside).forEach(function (node) {
+            node.classList.add("is-visible");
+          });
         }
-        if (backdrop) {
-          backdrop.hidden = !open;
-          backdrop.classList.toggle("hidden", !open);
-          backdrop.classList.toggle("animate-fade", open);
-        }
+        qsa('[data-drawer-open="' + s + '"]', root).forEach(function (button) {
+          button.setAttribute("aria-expanded", open ? "true" : "false");
+        });
       });
       stateApp.drawer = side;
     }
@@ -1590,6 +1803,9 @@
       /* Covered issues */
       renderCovered();
 
+      /* Courtroom stage */
+      renderStage();
+
       /* Transcript modal */
       if (stateApp.transcriptOpen && transcriptBody) renderTranscriptBody();
 
@@ -1622,12 +1838,18 @@
     /* Wiring                                                              */
     /* ------------------------------------------------------------------ */
 
-    if (startBtn) {
-      startBtn.addEventListener("click", function () {
+    /* Both the stage and the transcript carry a Start button; wire them all. */
+    startBtns.forEach(function (button) {
+      button.addEventListener("click", function () {
         unlock();
         begin();
       });
-    }
+    });
+    viewBtns.forEach(function (button) {
+      button.addEventListener("click", function () {
+        setView(button.getAttribute("data-view-btn"));
+      });
+    });
     if (toggleRunBtn) toggleRunBtn.addEventListener("click", toggleRun);
     if (interruptBtn) interruptBtn.addEventListener("click", interrupt);
     if (muteBtn) muteBtn.addEventListener("click", toggleMute);
@@ -1734,8 +1956,10 @@
     if (endBtn) endBtn.addEventListener("click", endSession);
 
     qsa("[data-drawer-open]", root).forEach(function (button) {
-      button.addEventListener("click", function () {
-        setDrawer(button.getAttribute("data-drawer-open"));
+      button.addEventListener("click", function (event) {
+        event.stopPropagation();
+        var side = button.getAttribute("data-drawer-open");
+        setDrawer(stateApp.drawer === side ? null : side);
       });
     });
     qsa("[data-drawer-close]", root).forEach(function (button) {
@@ -1743,10 +1967,14 @@
         setDrawer(null);
       });
     });
-    qsa("[data-drawer-backdrop]", root).forEach(function (backdrop) {
-      backdrop.addEventListener("click", function () {
-        setDrawer(null);
-      });
+    /* Clicking anywhere off an open panel — including the transcript — puts
+       it away again. */
+    document.addEventListener("click", function (event) {
+      if (!stateApp.drawer) return;
+      var target = event.target;
+      if (!(target instanceof Element)) return;
+      if (target.closest("[data-drawer]") || target.closest("[data-dock]")) return;
+      setDrawer(null);
     });
     document.addEventListener("keydown", function (event) {
       if (event.key !== "Escape") return;
@@ -1816,6 +2044,7 @@
     /* Initial paint. */
     if (stateApp.cameraOn) startCamera();
     setDrawer(null);
+    setView(stateApp.view || defaultView());
     update();
 
     /* Counsel reads the brief before the clock or the microphone begins. */

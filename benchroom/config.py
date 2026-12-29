@@ -46,6 +46,13 @@ class Settings:
         self.groq_model: str | None = _env("GROQ_MODEL")
         self.anthropic_api_key: str | None = _env("ANTHROPIC_API_KEY")
         self.anthropic_model: str | None = _env("ANTHROPIC_MODEL")
+        self.gemini_api_key: str | None = _env("GEMINI_API_KEY")
+        self.gemini_model: str | None = _env("GEMINI_MODEL")
+        self.openrouter_api_key: str | None = _env("OPENROUTER_API_KEY")
+        self.openrouter_model: str | None = _env("OPENROUTER_MODEL")
+        # Optional attribution headers OpenRouter uses for its dashboard.
+        self.openrouter_site_url: str | None = _env("OPENROUTER_SITE_URL")
+        self.openrouter_site_name: str | None = _env("OPENROUTER_SITE_NAME")
 
         # Google sign-in
         self.google_client_id: str | None = _env("GOOGLE_CLIENT_ID")

@@ -1,0 +1,223 @@
+/* Benchroom — the first-run guide (a spotlight tour of the dashboard).
+ *
+ * Loaded only on the dashboard (see `pages/dashboard.html`). Additive on top
+ * of the generated `app.css`: it only adds namespaced `guide-` classes, so it
+ * never collides with the Tailwind build and never needs regenerating.
+ *
+ * The dim is drawn as four panels that frame the highlighted element, leaving
+ * a genuinely transparent hole over it. Because the hole is simply absent from
+ * the panels, the highlighted control stays fully lit and clickable underneath.
+ */
+
+.guide-root {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  opacity: 0;
+  transition: opacity 0.28s var(--ease-out-soft);
+}
+
+.guide-root[hidden] {
+  display: none;
+}
+
+.guide-root.is-open {
+  opacity: 1;
+}
+
+/* While the guide is open the reveal animations are settled instantly, so the
+   highlighted element is never mid-transition when we measure it, and the page
+   scrolls without gliding under the guide. */
+html.guide-active {
+  scroll-behavior: auto;
+}
+
+html.guide-active .reveal {
+  opacity: 1 !important;
+  transform: none !important;
+  filter: none !important;
+  transition: none !important;
+}
+
+/* The first step is laid out before this is dropped, so the ring and panels
+   appear in place rather than sliding in from nowhere. */
+.guide-root.no-anim .guide-holes > span,
+.guide-root.no-anim .guide-ring,
+.guide-root.no-anim .guide-card {
+  transition: none !important;
+}
+
+/* -- the dim, drawn as four panels around the highlight ---------------- */
+
+.guide-holes {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+.guide-holes > span {
+  position: absolute;
+  background: rgba(8, 8, 11, 0.6);
+  pointer-events: auto;
+  transition:
+    top 0.4s var(--ease-out-soft),
+    left 0.4s var(--ease-out-soft),
+    width 0.4s var(--ease-out-soft),
+    height 0.4s var(--ease-out-soft);
+}
+
+/* -- the ring around the highlighted element --------------------------- */
+
+.guide-ring {
+  position: fixed;
+  pointer-events: none;
+  border-radius: 1.15rem;
+  border: 1.5px solid color-mix(in oklab, var(--accent) 80%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--text-primary) 12%, transparent),
+    0 0 0 5px color-mix(in oklab, var(--accent) 16%, transparent),
+    0 24px 70px -22px color-mix(in oklab, var(--accent) 70%, transparent);
+  transition:
+    top 0.4s var(--ease-out-soft),
+    left 0.4s var(--ease-out-soft),
+    width 0.4s var(--ease-out-soft),
+    height 0.4s var(--ease-out-soft);
+}
+
+.guide-ring[hidden] {
+  display: none;
+}
+
+.guide-ring::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 0 22px color-mix(in oklab, var(--accent) 24%, transparent);
+}
+
+/* -- the card ----------------------------------------------------------- */
+
+.guide-card {
+  position: fixed;
+  z-index: 92;
+  width: min(23rem, calc(100vw - 1.5rem));
+  border-radius: 1.25rem;
+  padding: 1.25rem 1.25rem 1.05rem;
+  /* A solid, matte surface: the card must stay readable over any page content,
+     so it never relies on a translucent glass fill. */
+  background-color: var(--surface-solid);
+  border: 1px solid var(--hairline-strong);
+  box-shadow: var(--shadow-lifted);
+  transition:
+    top 0.4s var(--ease-out-soft),
+    left 0.4s var(--ease-out-soft);
+}
+
+.guide-card__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+.guide-card__eyebrow::before {
+  content: "";
+  width: 1.1rem;
+  height: 1px;
+  background: color-mix(in oklab, var(--accent) 72%, transparent);
+}
+
+.guide-card__title {
+  margin-top: 0.55rem;
+  font-family: var(--font-serif);
+  font-size: 1.35rem;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+}
+
+.guide-card__body {
+  margin-top: 0.6rem;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.guide-progress {
+  display: flex;
+  flex: 1;
+  gap: 0.25rem;
+}
+
+.guide-progress > span {
+  flex: 1;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--hairline-strong);
+  transition: background-color 0.3s var(--ease-out-soft);
+}
+
+.guide-progress > span[data-state="done"] {
+  background: color-mix(in oklab, var(--accent) 55%, var(--hairline-strong));
+}
+
+.guide-progress > span[data-state="current"] {
+  background: var(--accent);
+}
+
+.guide-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+  font-size: 0.72rem;
+  color: var(--text-tertiary);
+}
+
+.guide-key {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.2rem;
+  height: 1.2rem;
+  padding: 0 0.3rem;
+  border-radius: 0.4rem;
+  border: 1px solid var(--hairline-strong);
+  background: var(--surface-sunken);
+  font-size: 0.68rem;
+  line-height: 1;
+  color: var(--text-secondary);
+}
+
+.guide-skip {
+  flex: none;
+  font-size: 0.75rem;
+  color: var(--text-tertiary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--hairline-strong);
+  transition: color 0.2s var(--ease-out-soft);
+}
+
+.guide-skip:hover {
+  color: var(--text-primary);
+}
+
+/* The Back control reuses the chevron icon, mirrored to point left. */
+[data-guide-back] svg {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guide-root,
+  .guide-holes > span,
+  .guide-ring,
+  .guide-card {
+    transition: none !important;
+  }
+}

@@ -201,12 +201,71 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* Live 1v1 presence                                                   */
+  /* ------------------------------------------------------------------ */
+
+  /* The "Live 1v1" button carries a blinking red dot, and the hero preview
+     shows a strip, only while at least one two-counsel moot is running. The
+     count comes from a small polling endpoint; with no JavaScript the dot and
+     the strip simply stay hidden. */
+  function initLivePresence() {
+    var dot = document.querySelector("[data-live-dot]");
+    var strip = document.querySelector("[data-live-now]");
+    var countText = document.querySelector("[data-live-count-text]");
+    if (!dot && !strip) return;
+
+    var timer = null;
+    var busy = false;
+
+    function apply(count) {
+      var live = count > 0;
+      if (dot) dot.hidden = !live;
+      if (strip) strip.hidden = !live;
+      if (live && countText) {
+        countText.textContent =
+          count === 1
+            ? "1 live 1v1 in progress now"
+            : count + " live 1v1s in progress now";
+      }
+    }
+
+    async function poll() {
+      if (busy) return;
+      busy = true;
+      try {
+        var res = await fetch("/api/live/presence", { cache: "no-store" });
+        if (res.ok) {
+          var data = await res.json();
+          apply(Number(data && data.live) || 0);
+        }
+      } catch (e) {
+        /* stay quiet — the indicator simply does not appear */
+      } finally {
+        busy = false;
+      }
+      timer = window.setTimeout(poll, 10000);
+    }
+
+    poll();
+
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState !== "visible") return;
+      if (timer) {
+        window.clearTimeout(timer);
+        timer = null;
+      }
+      poll();
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
 
   function boot() {
     initSpotlights();
     initTilt();
     initMagnetic();
     initCounters();
+    initLivePresence();
   }
 
   if (document.readyState === "loading") {

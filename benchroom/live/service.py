@@ -183,6 +183,25 @@ async def list_open_rooms() -> list[dict[str, Any]]:
     return [to_public_room(r) for r in open_rooms]
 
 
+async def count_active_sessions() -> int:
+    """How many two-counsel moots are arguing right now.
+
+    A room only counts while it is ``live`` (both seats taken) and at least one
+    counsel is still present, so a room left open in a closed tab never reads
+    as ongoing.
+    """
+    total = 0
+    for room in list_live_rooms():
+        if room["status"] != "live" or len(room["participants"]) < 2:
+            continue
+        if any(
+            is_online(room["id"], p["id"]) or _recently_joined(p)
+            for p in room["participants"]
+        ):
+            total += 1
+    return total
+
+
 async def join_room(room_id: str, input: dict[str, Any]) -> dict[str, Any]:
     room = get_live_room(room_id)
     if not room:

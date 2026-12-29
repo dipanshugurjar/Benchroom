@@ -4,6 +4,10 @@
 {% block title %}Performance — Benchroom{% endblock %}
 {% block description %}Your Benchroom dashboard: practice history, average and highest scores, total practice time, bookmarked cases and areas to improve.{% endblock %}
 
+{% block head %}
+<link rel="stylesheet" href="/static/guide.css" />
+{% endblock %}
+
 {% set scored = sessions|selectattr('score')|list %}
 
 {% block content %}
@@ -11,7 +15,7 @@
 
   {# Header #}
   <header class="reveal flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between" data-reveal data-variant="up">
-    <div class="flex flex-col gap-2">
+    <div class="flex flex-col gap-2" data-guide="welcome">
       <p class="{{ eyebrow_cls() }}">Performance</p>
       <h1 class="text-balance text-[1.9rem] font-semibold leading-[1.12] tracking-[-0.035em] text-primary sm:text-[2.2rem]">
         Welcome back, {{ first_name }}.
@@ -21,14 +25,20 @@
         improving over time.
       </p>
     </div>
-    <a href="/practice" class="{{ btn('primary', 'lg', 'shrink-0') }}">
-      {{ icon('gavel', 'size-[18px]') }}
-      Start New Moot
-    </a>
+    <div class="flex shrink-0 flex-wrap items-center gap-2">
+      <button type="button" data-guide-open class="{{ btn('secondary', 'lg') }}">
+        {{ icon('sparkle', 'size-[18px]') }}
+        How to use
+      </button>
+      <a href="/practice" data-guide="start" class="{{ btn('primary', 'lg') }}">
+        {{ icon('gavel', 'size-[18px]') }}
+        Start New Moot
+      </a>
+    </div>
   </header>
 
   {# Stats #}
-  <section aria-label="Practice statistics" class="reveal mt-8" data-reveal data-variant="up" style="transition-delay: 90ms">
+  <section aria-label="Practice statistics" class="reveal mt-8" data-reveal data-variant="up" style="transition-delay: 90ms" data-guide="stats">
     <div class="{{ card_cls(strong=True, extra='grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-5') }}">
       <div class="flex flex-col gap-1.5">
         <span class="text-[0.72rem] font-medium uppercase tracking-[0.14em] text-tertiary">Average score</span>
@@ -56,7 +66,7 @@
   </section>
 
   {# Trend + improvement #}
-  <div class="mt-6 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+  <div class="mt-6 grid gap-6 lg:grid-cols-[1.4fr_1fr]" data-guide="insight">
     <div class="reveal h-full" data-reveal data-variant="up" style="transition-delay: 140ms">
       <div class="{{ card_cls(extra='flex h-full flex-col gap-5') }}">
         <div class="flex items-center justify-between gap-3">
@@ -125,7 +135,7 @@
   </div>
 
   {# Session history #}
-  <section aria-label="Session history" class="reveal mt-12 flex flex-col gap-5" data-reveal data-variant="up">
+  <section aria-label="Session history" class="reveal mt-12 flex flex-col gap-5" data-reveal data-variant="up" data-guide="history">
     <div class="flex flex-col gap-3">
       <div class="flex flex-col gap-3">
         <h2 class="max-w-2xl text-balance text-[1.6rem] font-semibold leading-[1.15] text-primary sm:text-[2rem]">Session history</h2>
@@ -275,6 +285,10 @@
     </div>
   </div>
 </div>
+
+{# First-run guide — a spotlight tour of the dashboard, shown once and replayable. #}
+{% set guide_key = 'benchroom-guide-v1' %}
+{% include "partials/guide.html" %}
 {% endblock %}
 
 {% block scripts %}
@@ -338,4 +352,5 @@
   });
 })();
 </script>
+<script src="/static/guide.js" defer></script>
 {% endblock %}

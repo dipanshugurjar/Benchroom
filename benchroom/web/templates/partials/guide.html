@@ -1,0 +1,53 @@
+{# The first-run guide overlay.
+   Shared by every page that runs a spotlight tour. The owning page sets
+   `guide_key` (for its own "seen" flag) and may provide a
+   `<script type="application/json" data-guide-steps>` list of steps. #}
+{% from "partials/ui.html" import btn %}
+<div data-guide-root hidden class="guide-root" data-guide-key="{{ guide_key|default('benchroom-guide-v1') }}">
+  <div data-guide-holes class="guide-holes" aria-hidden="true">
+    <span data-guide-panel="top"></span>
+    <span data-guide-panel="bottom"></span>
+    <span data-guide-panel="left"></span>
+    <span data-guide-panel="right"></span>
+  </div>
+  <div data-guide-ring hidden class="guide-ring" aria-hidden="true"></div>
+  <div data-guide-card tabindex="-1" role="dialog" aria-modal="true" aria-label="How to use Benchroom"
+       class="guide-card">
+    <div class="flex items-center gap-3">
+      <span data-guide-counter class="shrink-0 text-[0.72rem] tabular-nums text-tertiary">1 of 9</span>
+      <div data-guide-progress class="guide-progress"></div>
+      <button type="button" data-guide-close class="shrink-0 text-tertiary transition-colors hover:text-primary" aria-label="Close guide">
+        {{ icon('close', 'size-4') }}
+      </button>
+    </div>
+    <p data-guide-eyebrow class="guide-card__eyebrow mt-4">Welcome</p>
+    <h2 data-guide-title class="guide-card__title">Welcome to Benchroom</h2>
+    <p data-guide-body class="guide-card__body"></p>
+    <div class="mt-5 flex flex-wrap items-center justify-between gap-2">
+      <button type="button" data-guide-back class="{{ btn('secondary', 'md') }}">
+        {{ icon('chevron-right', 'size-4') }}
+        Back
+      </button>
+      <div class="flex items-center gap-2">
+        <a data-guide-cta hidden href="/practice" class="{{ btn('primary', 'md') }}">
+          {{ icon('gavel', 'size-4') }}
+          {{ guide_cta|default('Start your first moot') }}
+        </a>
+        <button type="button" data-guide-next class="{{ btn('primary', 'md') }}">
+          Next
+          {{ icon('arrow-right', 'size-4') }}
+        </button>
+      </div>
+    </div>
+    <div class="mt-4 flex items-center justify-between gap-3">
+      <span class="guide-hint">
+        <span class="guide-key">&larr;</span>
+        <span class="guide-key">&rarr;</span>
+        to move
+        <span class="guide-key">Esc</span>
+        to close
+      </span>
+      <button type="button" data-guide-skip class="guide-skip">Skip tour</button>
+    </div>
+  </div>
+</div>

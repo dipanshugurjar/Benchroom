@@ -81,6 +81,12 @@
   --shadow-lifted: 0 1px 1px rgba(18, 18, 20, 0.04),
     0 24px 60px -24px rgba(18, 18, 20, 0.22);
   --sheen: rgba(255, 255, 255, 0.7);
+  /* Courtroom scene — the blue conversation panels that sit beside each
+     bench. The room itself is painted by the stage SVG. */
+  --court-panel-top: #4470d6;
+  --court-panel-bg: #26459c;
+  --court-panel-edge: rgba(255, 255, 255, 0.26);
+  --court-label-ink: #23252b;
   color-scheme: light;
 }
 
@@ -107,6 +113,10 @@
   --shadow-lifted: 0 1px 1px rgba(0, 0, 0, 0.6),
     0 30px 70px -28px rgba(0, 0, 0, 0.85);
   --sheen: rgba(255, 255, 255, 0.14);
+  --court-panel-top: #3a5aa8;
+  --court-panel-bg: #233d7d;
+  --court-panel-edge: rgba(255, 255, 255, 0.16);
+  --court-label-ink: #f2f2f4;
   color-scheme: dark;
 }
 
@@ -247,6 +257,29 @@
     pointer-events: auto;
     transition-delay: 0s;
   }
+
+  /* The courtroom's case and session panels unhook from their capsules in
+     the lower-right corner: they rise a little and settle, and sink back on
+     close. `visibility` (not `display`) keeps them animatable. */
+  [data-drawer] {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+    transform-origin: bottom right;
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      opacity 0.22s var(--ease-out-soft),
+      transform 0.34s var(--ease-out-soft),
+      visibility 0s linear 0.34s;
+  }
+
+  [data-drawer].is-open {
+    opacity: 1;
+    transform: none;
+    visibility: visible;
+    pointer-events: auto;
+    transition-delay: 0s;
+  }
 }
 
 @layer utilities {
@@ -289,6 +322,13 @@
     border: 1px solid var(--hairline-strong);
     box-shadow: var(--shadow-ambient), inset 0 1px 0 var(--glass-capsule-sheen),
       inset 0 -1px 0 rgba(0, 0, 0, 0.05);
+  }
+
+  /* A dock capsule whose panel is open reads as pressed. */
+  [data-drawer-open][aria-expanded="true"] {
+    color: var(--text-primary);
+    background-color: var(--surface-solid);
+    border-color: var(--hairline-strong);
   }
 
   /* Top sheen highlight used on primary glass panels */
@@ -636,6 +676,754 @@
       fill 320ms var(--ease-out-soft),
       stroke 320ms var(--ease-out-soft),
       box-shadow 320ms var(--ease-out-soft) !important;
+  }
+}
+
+/* ------------------------------------------------------------------
+   The courtroom stage
+   A spatial, lit room built from CSS gradients and white SVG benches.
+   Everything here is scene furniture — the practitioner's running session
+   (transcript, workspaces) is untouched by these rules.
+   ------------------------------------------------------------------ */
+
+@layer components {
+  /* The stage is the room itself: a full-bleed scene that fills whatever
+     space the centre column gives it. The room is painted by the
+     `court-room-svg` layer (slice-scaled, so it always covers the stage
+     without letterboxing or distortion); the benches, panels and cards are
+     composed over it. */
+  /* The stage view is the measuring container for the room. Every scene
+     dimension is expressed in `cqh`, so the ceiling, wall, furniture and
+     labels scale with the height of the space they are actually given —
+     keeping the whole courtroom on screen with no overflow or distortion
+     from a short laptop window up to a tall desktop display. */
+  [data-stage-view] {
+    container-type: size;
+    container-name: court;
+  }
+
+  .court-stage {
+    position: relative;
+    display: grid;
+    /* Four bands: the bench panel, the back row, the start prompt, the front
+       row. The prompt gets its own band in the well of the court so it never
+       lands across the counsel tables. */
+    grid-template-rows: repeat(4, auto);
+    /* The bands pack down onto the floor of the stage, so the benches always
+       stand on the carpet and the composition never slides down across the
+       composer. The room artwork fills whatever space is left above them. */
+    align-content: end;
+    gap: clamp(0.3rem, 1.3cqh, 1.05rem);
+    width: 100%;
+    min-height: 100%;
+    /* The foot channel reserves the exact band the floating composer pill
+       occupies (its offset plus its height), so the front row can never be
+       hidden behind the pill however short the window becomes. */
+    padding: clamp(0.4rem, 1.1cqh, 1rem) clamp(0.9rem, 2.4vw, 3rem)
+      clamp(7.5rem, 18cqh, 8.5rem);
+    overflow: hidden;
+    isolation: isolate;
+    background: #150f0b;
+  }
+
+  /* The room artwork. One SVG, sliced to cover the whole stage at any aspect
+     ratio — it never letterboxes and never stretches. */
+  .court-room-svg {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  .court-row {
+    position: relative;
+    z-index: 2;
+    min-width: 0;
+  }
+
+  .court-row-bench {
+    display: flex;
+    justify-content: center;
+    padding-inline: clamp(0rem, 6vw, 5rem);
+  }
+
+  .court-row-back {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr);
+    align-items: end;
+    column-gap: clamp(0.4rem, 2.4vw, 1.75rem);
+    /* Above the front row so the bench's floating card is never painted over. */
+    z-index: 3;
+  }
+
+  .court-row-front {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: end;
+    column-gap: clamp(1.25rem, 7vw, 6rem);
+    padding-top: clamp(0.4rem, 2cqh, 1.5rem);
+  }
+
+  .court-group {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: clamp(0.4rem, 1.4vw, 1.1rem);
+    min-width: 0;
+  }
+
+  .court-group-right {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .court-group-right .court-spot {
+    order: -1;
+  }
+
+  .court-spot {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.45rem;
+    min-width: 0;
+  }
+
+  .court-spot svg.court-bench-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    filter: drop-shadow(0 20px 22px rgba(0, 0, 0, 0.3));
+  }
+
+  .court-spot-judge svg.court-bench-svg {
+    max-width: min(24rem, 43cqh);
+  }
+  .court-spot-jury svg.court-bench-svg {
+    max-width: min(18rem, 30cqh);
+  }
+  .court-spot-witness svg.court-bench-svg {
+    max-width: min(11rem, 18cqh);
+  }
+  .court-spot-table svg.court-bench-svg {
+    max-width: min(19rem, 30cqh);
+  }
+
+  /* The bench label — an ivory pill, kept legible at every zoom level. */
+  .bench-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    max-width: 100%;
+    padding: 0.3rem 0.75rem;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.015em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--court-label-ink);
+    background: color-mix(in oklab, var(--surface-solid) 90%, transparent);
+    border: 1px solid var(--hairline-strong);
+    box-shadow: 0 8px 20px -12px rgba(0, 0, 0, 0.6);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+  }
+
+  .bench-label svg {
+    flex: none;
+    opacity: 0.6;
+  }
+
+  /* The blue conversation panel that sits beside each bench. */
+  .court-panel {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--court-panel-edge);
+    /* Two stacked gradients — a soft sheen over the top third above a deeper
+       body — so the panel reads as a lit lacquered surface rather than a flat
+       block of colour. */
+    background:
+      linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.16),
+        rgba(255, 255, 255, 0) 46%
+      ),
+      linear-gradient(180deg, var(--court-panel-top), var(--court-panel-bg));
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.28),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.04),
+      0 24px 48px -28px rgba(4, 10, 30, 0.82),
+      0 4px 12px -6px rgba(4, 10, 30, 0.45);
+    color: #eef3ff;
+  }
+
+  .court-panel-bench {
+    width: min(100%, 32rem);
+    max-height: min(9rem, 20cqh);
+    margin-inline: auto;
+  }
+
+  .court-panel-side {
+    max-height: min(9rem, 24cqh);
+  }
+
+  .court-panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    background: rgba(8, 16, 44, 0.24);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+  }
+
+  .court-panel-title {
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: #dfe7ff;
+  }
+
+  .court-panel-meta {
+    font-size: 0.66rem;
+    color: rgba(233, 239, 255, 0.72);
+    white-space: nowrap;
+  }
+
+  .court-panel-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    padding: 0.7rem 0.75rem;
+    overflow-y: auto;
+    scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
+  }
+
+  .court-panel-body::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.35);
+  }
+
+  .court-panel-empty {
+    font-size: 0.76rem;
+    line-height: 1.5;
+    color: rgba(233, 239, 255, 0.66);
+  }
+
+  .court-item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+
+  .court-item-head {
+    display: flex;
+    align-items: baseline;
+    gap: 0.45rem;
+    font-size: 0.66rem;
+  }
+
+  .court-item-name {
+    font-weight: 600;
+    color: #ffffff;
+  }
+
+  .court-item.is-user .court-item-name {
+    color: #ffe3a3;
+  }
+
+  .court-item-time {
+    color: rgba(233, 239, 255, 0.62);
+  }
+
+  .court-item-text {
+    font-size: 0.78rem;
+    line-height: 1.5;
+    color: rgba(240, 245, 255, 0.95);
+  }
+
+  /* The floating conversation card that trails the latest utterance. */
+  .court-card {
+    position: absolute;
+    z-index: 12;
+    width: max-content;
+    max-width: min(21rem, 92%);
+    padding: 0.55rem 0.8rem 0.65rem;
+    border-radius: var(--radius-lg);
+    background: var(--surface-glass-strong);
+    border: 1px solid var(--hairline-strong);
+    box-shadow: var(--shadow-lifted);
+    -webkit-backdrop-filter: blur(30px) saturate(180%);
+    backdrop-filter: blur(30px) saturate(180%);
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      opacity 0.28s var(--ease-out-soft),
+      transform 0.4s var(--ease-out-soft),
+      visibility 0s linear 0.4s;
+  }
+
+  .court-card.is-visible {
+    opacity: 1;
+    transform: none;
+    visibility: visible;
+    transition-delay: 0s;
+  }
+
+  .court-card-name {
+    display: block;
+    font-size: 0.64rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--text-tertiary);
+  }
+
+  .court-card-text {
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin-top: 0.2rem;
+    font-size: 0.82rem;
+    line-height: 1.5;
+    color: var(--text-primary);
+  }
+
+  /* Card anchors: each floats just beside its own bench. The bench's card
+     hangs into the well of the court, just below the judicial bench. */
+  .court-card[data-card="bench"] {
+    left: 50%;
+    top: calc(100% + 0.45rem);
+    bottom: auto;
+    transform: translate(-50%, -8px) scale(0.97);
+  }
+  .court-card[data-card="bench"].is-visible {
+    transform: translate(-50%, 0) scale(1);
+  }
+  .court-card[data-card="left"] {
+    left: 0;
+    bottom: calc(100% + 0.4rem);
+  }
+  .court-card[data-card="right"] {
+    right: 0;
+    bottom: calc(100% + 0.4rem);
+  }
+
+  /* The pointer aims back at the bench it belongs to. */
+  .court-card::after {
+    content: "";
+    position: absolute;
+    left: 2rem;
+    bottom: -6px;
+    width: 12px;
+    height: 12px;
+    background: inherit;
+    border-right: 1px solid var(--hairline-strong);
+    border-bottom: 1px solid var(--hairline-strong);
+    transform: rotate(45deg);
+  }
+
+  .court-card[data-card="bench"]::after {
+    left: 50%;
+    bottom: auto;
+    top: -6px;
+    margin-left: -6px;
+    border-right: none;
+    border-bottom: none;
+    border-left: 1px solid var(--hairline-strong);
+    border-top: 1px solid var(--hairline-strong);
+  }
+
+  .court-card[data-card="right"]::after {
+    left: auto;
+    right: 2rem;
+  }
+
+  /* The start prompt — shown until the session begins. It occupies its own
+     band in the well of the court, centred between the back row and the
+     counsel tables, so it never rests across the tables. */
+  .court-stage-welcome {
+    position: relative;
+    z-index: 14;
+    justify-self: center;
+    align-self: center;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.6rem 0.7rem 0.6rem 1.1rem;
+    border-radius: 999px;
+    background: var(--surface-glass-strong);
+    border: 1px solid var(--hairline-strong);
+    box-shadow: var(--shadow-lifted);
+    -webkit-backdrop-filter: blur(30px) saturate(180%);
+    backdrop-filter: blur(30px) saturate(180%);
+  }
+
+  /* Narrow viewports: the room stacks into one column so nothing collides.
+     The stage is a desktop view — phones default to the transcript — but it
+     must still hold together if counsel switches to it. */
+  @media (max-width: 63.99rem) {
+    .court-stage {
+      gap: 0.9rem;
+      padding: 0.9rem 0.9rem 1.6rem;
+    }
+
+    /* The prompt wraps onto its own line rather than overhanging the stage. */
+    .court-stage-welcome {
+      flex-direction: column;
+      gap: 0.5rem;
+      padding: 0.8rem 1rem;
+      border-radius: var(--radius-xl);
+      text-align: center;
+      max-width: 100%;
+    }
+
+    .court-row-back {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      row-gap: 1rem;
+    }
+
+    .court-spot-judge {
+      grid-column: 1 / -1;
+      order: -1;
+      margin-bottom: 0.5rem;
+    }
+
+    .court-row-front {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: 1.25rem;
+    }
+
+    .court-card {
+      position: static;
+      width: auto;
+      max-width: none;
+      margin-bottom: 0.5rem;
+      transform: translateY(6px) scale(0.98);
+    }
+
+    .court-card[data-card="bench"],
+    .court-card[data-card="bench"].is-visible {
+      transform: translateY(6px) scale(0.98);
+    }
+
+    .court-card[data-card="bench"].is-visible,
+    .court-card[data-card="left"].is-visible,
+    .court-card[data-card="right"].is-visible {
+      transform: none;
+    }
+
+    .court-card::after {
+      display: none;
+    }
+  }
+
+  /* Short windows — a laptop in landscape, or a browser frame dragged short.
+     The scene tightens its gaps and hands the conversation panels more of the
+     available height, so the benches and their panels sit comfortably instead
+     of crowding each other. */
+  @media (max-height: 51.25rem) and (min-width: 64rem) {
+    .court-stage {
+      gap: clamp(0.25rem, 1.1cqh, 0.7rem);
+      /* Only the top edge is trimmed here; the foot channel from the base rule
+         is left intact so the front row never slides under the composer pill. */
+      padding-top: clamp(0.35rem, 1cqh, 0.8rem);
+    }
+
+    .court-row-front {
+      padding-top: clamp(0.2rem, 1cqh, 0.8rem);
+    }
+
+    /* The benches step down a notch so the stacked bands still fit between the
+       cornice and the composer pill. */
+    .court-spot-judge svg.court-bench-svg {
+      max-width: min(24rem, 39cqh);
+    }
+    .court-spot-jury svg.court-bench-svg {
+      max-width: min(18rem, 28cqh);
+    }
+    .court-spot-witness svg.court-bench-svg {
+      max-width: min(11rem, 17cqh);
+    }
+    .court-spot-table svg.court-bench-svg {
+      max-width: min(19rem, 28cqh);
+    }
+
+    .court-stage-welcome {
+      padding: 0.45rem 0.6rem 0.45rem 0.9rem;
+    }
+
+    .court-panel-bench {
+      max-height: min(8rem, 20cqh);
+    }
+
+    .court-panel-side {
+      max-height: min(8rem, 24cqh);
+    }
+  }
+
+  /* Shorter still — the benches step down another notch. */
+  @media (max-height: 46rem) and (min-width: 64rem) {
+    .court-stage {
+      gap: clamp(0.2rem, 0.9cqh, 0.6rem);
+    }
+
+    .court-spot-judge svg.court-bench-svg {
+      max-width: min(22rem, 34cqh);
+    }
+    .court-spot-jury svg.court-bench-svg {
+      max-width: min(16rem, 24cqh);
+    }
+    .court-spot-witness svg.court-bench-svg {
+      max-width: min(10rem, 15cqh);
+    }
+    .court-spot-table svg.court-bench-svg {
+      max-width: min(17rem, 24cqh);
+    }
+
+    .court-stage-welcome {
+      padding: 0.4rem 0.55rem 0.4rem 0.8rem;
+    }
+
+    .court-panel-bench {
+      max-height: min(7rem, 18cqh);
+    }
+
+    .court-panel-side {
+      max-height: min(7rem, 21cqh);
+    }
+  }
+
+  /* Very short windows — a squat browser frame or a small laptop display.
+     The labels and benches step down a further notch so the whole scene still
+     fits the stage without a scrollbar. */
+  @media (max-height: 40rem) and (min-width: 64rem) {
+    .court-stage {
+      gap: clamp(0.15rem, 0.8cqh, 0.5rem);
+      padding-top: clamp(0.2rem, 0.7cqh, 0.5rem);
+      /* Keep a clear channel along the foot of the stage so the front row
+         sits clear of the floating composer. At this size the pill is compact
+         and sits ~1.5rem off the floor, so this channel clears it. */
+      padding-bottom: clamp(5.75rem, 14cqh, 6.5rem);
+    }
+
+    .court-spot-judge svg.court-bench-svg {
+      max-width: min(20rem, 30cqh);
+    }
+    .court-spot-jury svg.court-bench-svg {
+      max-width: min(15rem, 21cqh);
+    }
+    .court-spot-witness svg.court-bench-svg {
+      max-width: min(9rem, 13cqh);
+    }
+    .court-spot-table svg.court-bench-svg {
+      max-width: min(15rem, 21cqh);
+    }
+
+    .court-spot {
+      gap: 0.3rem;
+    }
+
+    .bench-label {
+      padding: 0.22rem 0.6rem;
+      font-size: 0.66rem;
+    }
+
+    .court-stage-welcome {
+      padding: 0.35rem 0.5rem 0.35rem 0.7rem;
+    }
+
+    .court-panel-bench {
+      max-height: min(6rem, 15cqh);
+    }
+
+    .court-panel-side {
+      max-height: min(6rem, 17cqh);
+    }
+
+    .court-panel-head {
+      padding: 0.4rem 0.6rem;
+    }
+  }
+}
+
+/* ------------------------------------------------------------------
+   The courtroom composer
+   The whole input surface — the voice controls, the field and the send
+   button — is wrapped in one compact glass pill that floats at the foot
+   of the centre column. Only the controls are boxed, so the bar no
+   longer spans the viewport or competes with the room above it.
+   ------------------------------------------------------------------ */
+
+@layer components {
+  /* The composer is an overlay pinned to the foot of the centre column, so
+     the room behind it runs edge to edge with no visible band beneath the
+     pill. Only the pill and its notices take pointer events. */
+  .court-composer {
+    position: absolute;
+    inset: auto 0 0 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    /* Clears the fixed dock capsules in the lower-right corner on narrow
+       screens; wider screens have room to spare and tighten up below. */
+    padding: 0 1rem 4.5rem;
+    pointer-events: none;
+  }
+
+  .court-composer > * {
+    pointer-events: auto;
+  }
+
+  /* Standing notices ride above the pill rather than taking their own row
+     in the column. */
+  .court-composer-banners {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    width: 100%;
+    max-width: 34rem;
+  }
+
+  .court-composer-pill {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    width: 100%;
+    /* Much narrower than the conversation column it replaces, so the pill
+       reads as a floating control rather than a full-width bar. */
+    max-width: 34rem;
+    padding: 0.45rem;
+    border-radius: 1.75rem;
+    border: 1px solid var(--hairline-strong);
+    background-color: var(--glass-capsule-tint);
+    background-image: linear-gradient(
+      160deg,
+      var(--glass-capsule-sheen) 0%,
+      transparent 58%
+    );
+    backdrop-filter: blur(44px) saturate(185%);
+    -webkit-backdrop-filter: blur(44px) saturate(185%);
+    box-shadow: var(--shadow-lifted), inset 0 1px 0 var(--glass-capsule-sheen);
+    transition:
+      border-color 0.2s var(--ease-out-soft),
+      box-shadow 0.2s var(--ease-out-soft);
+  }
+
+  /* The pill carries the focus ring for everything inside it, so the field
+     can drop its own border and read as part of the surface. */
+  .court-composer-pill:focus-within {
+    border-color: color-mix(in oklab, var(--accent) 48%, var(--hairline-strong));
+    box-shadow:
+      var(--shadow-lifted),
+      inset 0 1px 0 var(--glass-capsule-sheen),
+      0 0 0 4px color-mix(in oklab, var(--accent) 14%, transparent);
+  }
+
+  .court-composer-voice {
+    align-items: center;
+    gap: 0.4rem;
+    padding-inline: 0.1rem;
+  }
+
+  .court-composer-wave {
+    display: flex;
+    min-width: 0;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 0.6rem;
+    padding-inline: 0.3rem;
+  }
+
+  /* The waveform bars stretch to this box, so it keeps a height of its
+     own — a compact one, to sit inside the pill. */
+  .court-composer-waveform {
+    display: flex;
+    height: 1.75rem;
+    min-width: 0;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+  }
+
+  .court-composer-status {
+    flex: none;
+    overflow: hidden;
+    font-size: 0.7rem;
+    color: var(--text-tertiary);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .court-composer-field {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.35rem;
+  }
+
+  .court-composer-input {
+    width: 100%;
+    min-width: 0;
+    flex: 1 1 auto;
+    min-height: 2.5rem;
+    max-height: 10rem;
+    padding: 0.6rem 0.4rem 0.6rem 0.85rem;
+    border: 0;
+    background: transparent;
+    color: var(--text-primary);
+    font-size: 0.9rem;
+    line-height: 1.45;
+    outline: none;
+    resize: none;
+    /* The field grows with the submission up to the cap above, instead of
+       scrolling a single cramped line. Ignored by browsers without it. */
+    field-sizing: content;
+    transition: opacity 0.2s var(--ease-out-soft);
+  }
+
+  .court-composer-input:disabled {
+    opacity: 0.5;
+  }
+
+  /* The hint sits inside the pill, so it reads against glass rather than
+     the room behind it. */
+  .court-composer-hint {
+    padding: 0 0.85rem 0.35rem;
+    font-size: 0.7rem;
+    line-height: 1.45;
+    color: var(--text-tertiary);
+    text-wrap: pretty;
+  }
+
+  /* Squat windows get a slimmer pill — the helper line steps aside so the
+     room keeps as much height as possible. */
+  @media (max-height: 40rem) {
+    .court-composer-hint {
+      display: none;
+    }
+  }
+}
+
+@media (min-width: 64rem) {
+  .court-composer {
+    padding-bottom: 1.5rem;
   }
 }
 

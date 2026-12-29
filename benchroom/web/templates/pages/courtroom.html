@@ -18,6 +18,8 @@
 {% set carries_burden = config.userRole in ('petitioner', 'prosecution') %}
 {% set party_noun = {'petitioner': 'the petitioner', 'prosecution': 'the prosecution', 'respondent': 'the respondent', 'defence': 'the defence'}[config.userRole] %}
 {% set other_party = {'petitioner': 'the respondent', 'prosecution': 'the defence', 'respondent': 'the petitioner', 'defence': 'the prosecution'}[config.userRole] %}
+{% set other_role = {'petitioner': 'respondent', 'prosecution': 'defence', 'respondent': 'petitioner', 'defence': 'prosecution'}[config.userRole] %}
+{% set judge_side_role = config.aiRole in ('presiding-judge', 'judicial-bench', 'full-courtroom') %}
 {% set CONTROL = 'w-full rounded-xl border border-hairline bg-[var(--surface-solid)] px-3.5 py-2.5 text-[0.9rem] text-primary transition-[border-color,box-shadow] duration-200 placeholder:text-tertiary focus:border-[color-mix(in_oklab,var(--accent)_50%,var(--hairline))] focus:outline-none disabled:opacity-50' %}
 
 {# One numbered section of the Courtroom brief. #}
@@ -61,6 +63,533 @@
 </article>
 {%- endmacro %}
 
+{# The shared material library. The furniture is white lacquered stone with
+   warm wood and brass trim; the room is walnut panelling over a deep carpet.
+   One set of gradients keeps every surface reading from the same light. #}
+{% macro court_bench_defs() -%}
+<defs>
+  <!-- Furniture timber: a warm lit front face, a recessed panel, a shaded
+       side, a lit top edge — under ivory lacquer tops with brass trim. -->
+  <linearGradient id="furn-front" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#8a5730" />
+    <stop offset="0.16" stop-color="#794825" />
+    <stop offset="1" stop-color="#452810" />
+  </linearGradient>
+  <linearGradient id="furn-side" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#5a3517" />
+    <stop offset="1" stop-color="#2c170a" />
+  </linearGradient>
+  <linearGradient id="furn-in" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#3c2210" />
+    <stop offset="1" stop-color="#5c3819" />
+  </linearGradient>
+  <linearGradient id="furn-wood" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#ab7a4c" />
+    <stop offset="1" stop-color="#7a4a26" />
+  </linearGradient>
+  <linearGradient id="furn-top" x1="0.08" y1="0" x2="0.72" y2="1">
+    <stop offset="0" stop-color="#ffffff" />
+    <stop offset="0.5" stop-color="#f7f3ea" />
+    <stop offset="1" stop-color="#e2dccb" />
+  </linearGradient>
+  <linearGradient id="furn-brass" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#f6e2ac" />
+    <stop offset="0.5" stop-color="#cfa25a" />
+    <stop offset="1" stop-color="#a9812f" />
+  </linearGradient>
+  <radialGradient id="furn-shadow" cx="50%" cy="50%" r="50%">
+    <stop offset="0" stop-color="#0b0906" stop-opacity="0.5" />
+    <stop offset="0.6" stop-color="#0b0906" stop-opacity="0.19" />
+    <stop offset="1" stop-color="#0b0906" stop-opacity="0" />
+  </radialGradient>
+  <!-- The dais a bench stands on: a lit top slab over a shaded face. -->
+  <linearGradient id="furn-dais-top" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#8a5a31" />
+    <stop offset="1" stop-color="#5e3a1c" />
+  </linearGradient>
+  <linearGradient id="furn-dais-face" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#57381d" />
+    <stop offset="1" stop-color="#26150a" />
+  </linearGradient>
+  <!-- The jury box: a panelled well with seated jurors in low relief. -->
+  <linearGradient id="jur-back" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#523419" />
+    <stop offset="1" stop-color="#2d1a0c" />
+  </linearGradient>
+  <linearGradient id="jur-figure" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#3a2716" />
+    <stop offset="1" stop-color="#140c05" />
+  </linearGradient>
+
+  <!-- Room: a coffered ceiling, a lit cornice, cream panelling over walnut
+       wainscot, and a deep carpet. -->
+  <linearGradient id="room-ceiling" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#150f0a" />
+    <stop offset="1" stop-color="#33261a" />
+  </linearGradient>
+  <linearGradient id="room-cove" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#ffdfa8" stop-opacity="0" />
+    <stop offset="0.5" stop-color="#ffe8c2" stop-opacity="0.85" />
+    <stop offset="1" stop-color="#ffdfa8" stop-opacity="0" />
+  </linearGradient>
+  <linearGradient id="room-wall" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#cfc0a3" />
+    <stop offset="0.32" stop-color="#e6dbc2" />
+    <stop offset="0.72" stop-color="#dcceb1" />
+    <stop offset="1" stop-color="#c3b393" />
+  </linearGradient>
+  <linearGradient id="room-panel" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#7d5530" />
+    <stop offset="1" stop-color="#54371d" />
+  </linearGradient>
+  <linearGradient id="room-wainscot" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#6d4726" />
+    <stop offset="0.45" stop-color="#573920" />
+    <stop offset="1" stop-color="#3c2511" />
+  </linearGradient>
+  <linearGradient id="room-dais" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#6d3128" />
+    <stop offset="1" stop-color="#3c1a16" />
+  </linearGradient>
+  <linearGradient id="room-floor" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#6c3742" />
+    <stop offset="0.34" stop-color="#542d38" />
+    <stop offset="1" stop-color="#26121d" />
+  </linearGradient>
+  <radialGradient id="room-glow" cx="50%" cy="22%" r="70%">
+    <stop offset="0" stop-color="#ffe8c2" stop-opacity="0.4" />
+    <stop offset="0.46" stop-color="#ffd79c" stop-opacity="0.12" />
+    <stop offset="1" stop-color="#ffd79c" stop-opacity="0" />
+  </radialGradient>
+  <radialGradient id="room-vignette" cx="50%" cy="40%" r="80%">
+    <stop offset="0.52" stop-color="#000000" stop-opacity="0" />
+    <stop offset="1" stop-color="#000000" stop-opacity="0.6" />
+  </radialGradient>
+  <radialGradient id="room-sconce" cx="50%" cy="50%" r="50%">
+    <stop offset="0" stop-color="#ffeac4" stop-opacity="0.9" />
+    <stop offset="0.42" stop-color="#ffdc9e" stop-opacity="0.3" />
+    <stop offset="1" stop-color="#ffdc9e" stop-opacity="0" />
+  </radialGradient>
+  <linearGradient id="room-brass" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#f3dda1" />
+    <stop offset="0.5" stop-color="#c69a4e" />
+    <stop offset="1" stop-color="#8f6b28" />
+  </linearGradient>
+  <linearGradient id="room-bay" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#e6dcc2" />
+    <stop offset="0.55" stop-color="#dbcfb2" />
+    <stop offset="1" stop-color="#c9ba97" />
+  </linearGradient>
+  <linearGradient id="room-panel-face" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#d5c8a8" />
+    <stop offset="1" stop-color="#bfb08c" />
+  </linearGradient>
+  <pattern id="room-dentil" width="44" height="13" patternUnits="userSpaceOnUse">
+    <rect x="7" y="1" width="26" height="11" fill="#c6b48d" />
+  </pattern>
+  <pattern id="room-carpet" width="56" height="56" patternUnits="userSpaceOnUse">
+    <path d="M28 8 L48 28 L28 48 L8 28 Z" fill="none" stroke="#ffffff" stroke-opacity="0.05" stroke-width="1.5" />
+    <circle cx="28" cy="28" r="2" fill="#ffffff" fill-opacity="0.055" />
+    <circle cx="0" cy="0" r="1.6" fill="#ffffff" fill-opacity="0.032" />
+    <circle cx="56" cy="56" r="1.6" fill="#ffffff" fill-opacity="0.032" />
+  </pattern>
+  <!-- A carved frieze band: a repeating motif in relief. -->
+  <pattern id="room-frieze" width="48" height="23" patternUnits="userSpaceOnUse">
+    <rect x="0" y="0" width="48" height="23" fill="#d9caa9" />
+    <path d="M24 4 C30 9 30 15 24 20 C18 15 18 9 24 4 Z" fill="#c3b08a" />
+    <path d="M24 7 C27 11 27 14 24 17 C21 14 21 11 24 7 Z" fill="#eadfc4" />
+    <path d="M0 2 H48 M0 21 H48" stroke="#b09d78" stroke-width="1.4" />
+  </pattern>
+  <!-- Corner shading gives the wall relief without a hard seam. -->
+  <linearGradient id="room-edge" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#000000" stop-opacity="0.34" />
+    <stop offset="0.14" stop-color="#000000" stop-opacity="0" />
+    <stop offset="0.86" stop-color="#000000" stop-opacity="0" />
+    <stop offset="1" stop-color="#000000" stop-opacity="0.34" />
+  </linearGradient>
+  <radialGradient id="room-pool" cx="50%" cy="50%" r="50%">
+    <stop offset="0" stop-color="#ffe6b8" stop-opacity="0.34" />
+    <stop offset="0.6" stop-color="#ffdca4" stop-opacity="0.1" />
+    <stop offset="1" stop-color="#ffdca4" stop-opacity="0" />
+  </radialGradient>
+</defs>
+{%- endmacro %}
+
+{# The room itself: ceiling, panelled wall, emblem, dado and carpet. Drawn once
+   as a single scene that is sliced to fill the stage at any aspect ratio. #}
+{% macro court_room() -%}
+<svg class="court-room-svg" viewBox="0 0 1600 760" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="room-contact" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0d0710" stop-opacity="0.62" />
+      <stop offset="1" stop-color="#0d0710" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+
+  <!-- Everything from the ceiling down to the skirting is drawn into one group
+       and compressed toward the carpet line (local y 466). The wall above the
+       floor therefore claims a smaller share of the frame, the carpet claims a
+       larger one, and the bench furniture stands on the floor instead of
+       floating against the wainscot. -->
+  <g transform="translate(0,334) scale(1,0.72) translate(0,-466)">
+  <!-- ceiling: recessed coffers lit from a glowing cove -->
+  <rect x="0" y="0" width="1600" height="108" fill="url(#room-ceiling)" />
+  <g fill="#0b0704" opacity="0.62">
+    <rect x="126" y="6" width="376" height="58" rx="10" />
+    <rect x="612" y="6" width="376" height="58" rx="10" />
+    <rect x="1098" y="6" width="376" height="58" rx="10" />
+  </g>
+  <g fill="none" stroke="#4a3725" stroke-width="3" opacity="0.8">
+    <rect x="126" y="6" width="376" height="58" rx="10" />
+    <rect x="612" y="6" width="376" height="58" rx="10" />
+    <rect x="1098" y="6" width="376" height="58" rx="10" />
+  </g>
+  <g fill="url(#room-sconce)" opacity="0.55">
+    <ellipse cx="314" cy="38" rx="130" ry="30" />
+    <ellipse cx="800" cy="38" rx="130" ry="30" />
+    <ellipse cx="1286" cy="38" rx="130" ry="30" />
+  </g>
+  <rect x="0" y="88" width="1600" height="20" fill="url(#room-cove)" />
+
+  <!-- cornice: shelf, dentil, carved frieze -->
+  <rect x="0" y="102" width="1600" height="14" fill="#cdbc98" />
+  <rect x="0" y="102" width="1600" height="3.5" fill="#8a7654" opacity="0.5" />
+  <rect x="0" y="116" width="1600" height="11" fill="#e5d8ba" />
+  <rect x="0" y="116" width="1600" height="11" fill="url(#room-dentil)" />
+  <rect x="0" y="127" width="1600" height="23" fill="url(#room-frieze)" />
+  <rect x="0" y="127" width="1600" height="3" fill="#000000" opacity="0.16" />
+  <rect x="0" y="147" width="1600" height="4" fill="#8f7c58" opacity="0.6" />
+
+  <!-- back wall -->
+  <rect x="0" y="150" width="1600" height="218" fill="url(#room-wall)" />
+  <rect x="0" y="150" width="1600" height="30" fill="#000000" opacity="0.08" />
+  <!-- a warm pool of light behind the bench, corner shading for relief -->
+  <rect x="0" y="150" width="1600" height="218" fill="url(#room-pool)" opacity="0.7" />
+  <rect x="0" y="150" width="1600" height="218" fill="url(#room-edge)" />
+
+  <!-- fluted pilasters -->
+  <g fill="#cbb894">
+    <rect x="66" y="150" width="52" height="218" />
+    <rect x="1482" y="150" width="52" height="218" />
+  </g>
+  <g fill="#baa681" opacity="0.9">
+    <rect x="436" y="150" width="36" height="218" />
+    <rect x="1128" y="150" width="36" height="218" />
+  </g>
+  <g stroke="#a8926d" stroke-width="2" opacity="0.5">
+    <path d="M78 160 V358" /><path d="M92 160 V358" /><path d="M106 160 V358" />
+    <path d="M1494 160 V358" /><path d="M1508 160 V358" /><path d="M1522 160 V358" />
+  </g>
+  <g fill="#ffffff" opacity="0.3">
+    <rect x="66" y="150" width="6" height="218" />
+    <rect x="1482" y="150" width="6" height="218" />
+  </g>
+  <g fill="#000000" opacity="0.14">
+    <rect x="112" y="150" width="6" height="218" />
+    <rect x="1528" y="150" width="6" height="218" />
+  </g>
+
+  <!-- panelled bays flanking the bench, each carrying a sconce -->
+  <g>
+    <rect x="156" y="166" width="224" height="186" rx="8" fill="url(#room-bay)" />
+    <rect x="156" y="166" width="224" height="186" rx="8" fill="none" stroke="#9d8763" stroke-width="2" />
+    <rect x="166" y="176" width="204" height="166" rx="6" fill="none" stroke="#ffffff" stroke-opacity="0.4" stroke-width="2" />
+    <rect x="180" y="190" width="176" height="138" rx="5" fill="url(#room-panel-face)" />
+    <rect x="180" y="190" width="176" height="138" rx="5" fill="none" stroke="#a08a66" stroke-width="2" />
+
+    <rect x="1220" y="166" width="224" height="186" rx="8" fill="url(#room-bay)" />
+    <rect x="1220" y="166" width="224" height="186" rx="8" fill="none" stroke="#9d8763" stroke-width="2" />
+    <rect x="1230" y="176" width="204" height="166" rx="6" fill="none" stroke="#ffffff" stroke-opacity="0.4" stroke-width="2" />
+    <rect x="1244" y="190" width="176" height="138" rx="5" fill="url(#room-panel-face)" />
+    <rect x="1244" y="190" width="176" height="138" rx="5" fill="none" stroke="#a08a66" stroke-width="2" />
+  </g>
+
+  <!-- brass sconces with candle flame -->
+  <g>
+    <circle cx="268" cy="250" r="108" fill="url(#room-sconce)" />
+    <circle cx="1332" cy="250" r="108" fill="url(#room-sconce)" />
+  </g>
+  <g>
+    <rect x="258" y="220" width="20" height="64" rx="9" fill="url(#room-brass)" />
+    <rect x="252" y="244" width="32" height="9" rx="4" fill="url(#room-brass)" />
+    <rect x="264" y="210" width="8" height="16" rx="3" fill="#efe0bb" />
+    <ellipse cx="268" cy="198" rx="8" ry="15" fill="#ffe4a0" opacity="0.92" />
+    <rect x="1322" y="220" width="20" height="64" rx="9" fill="url(#room-brass)" />
+    <rect x="1316" y="244" width="32" height="9" rx="4" fill="url(#room-brass)" />
+    <rect x="1328" y="210" width="8" height="16" rx="3" fill="#efe0bb" />
+    <ellipse cx="1332" cy="198" rx="8" ry="15" fill="#ffe4a0" opacity="0.92" />
+  </g>
+
+  <!-- central pediment behind the bench: the scales of justice -->
+  <g>
+    <rect x="676" y="158" width="248" height="214" rx="10" fill="url(#room-bay)" />
+    <rect x="676" y="158" width="248" height="214" rx="10" fill="none" stroke="#9d8763" stroke-width="2" />
+    <rect x="688" y="170" width="224" height="190" rx="8" fill="none" stroke="#ffffff" stroke-opacity="0.4" stroke-width="2" />
+    <path d="M712 372 L712 268 A88 88 0 0 1 888 268 L888 372 Z" fill="#efe6d1" />
+    <path d="M712 372 L712 268 A88 88 0 0 1 888 268 L888 372 Z" fill="none" stroke="#b7986a" stroke-width="5" />
+    <path d="M730 372 L730 272 A70 70 0 0 1 870 272 L870 372 Z" fill="#f6efdc" />
+    <path d="M730 372 L730 272 A70 70 0 0 1 870 272 L870 372 Z" fill="none" stroke="#cbb187" stroke-width="2.5" />
+    <g transform="translate(800 300) scale(2.1)" fill="none" stroke="#9c7f4f" stroke-width="4.4"
+       stroke-linecap="round" stroke-linejoin="round" opacity="0.95">
+      <path d="M0 -26 V22" />
+      <path d="M-16 22 H16" />
+      <path d="M-26 -14 L26 -20" />
+      <path d="M-20 -14 l-9 15 a10 10 0 0 0 18 0 Z" />
+      <path d="M20 -20 l-9 15 a10 10 0 0 0 18 0 Z" />
+    </g>
+  </g>
+
+  <!-- dado rail -->
+  <rect x="0" y="352" width="1600" height="16" fill="#6a4526" />
+  <rect x="0" y="352" width="1600" height="4" fill="#96663c" />
+  <rect x="0" y="366" width="1600" height="4" fill="#331f0e" opacity="0.7" />
+
+  <!-- wainscot panelling -->
+  <rect x="0" y="370" width="1600" height="82" fill="url(#room-wainscot)" />
+  <g fill="url(#room-panel)">
+    <rect x="12" y="379" width="164" height="64" rx="5" />
+    <rect x="188" y="379" width="164" height="64" rx="5" />
+    <rect x="364" y="379" width="164" height="64" rx="5" />
+    <rect x="540" y="379" width="164" height="64" rx="5" />
+    <rect x="716" y="379" width="164" height="64" rx="5" />
+    <rect x="892" y="379" width="164" height="64" rx="5" />
+    <rect x="1068" y="379" width="164" height="64" rx="5" />
+    <rect x="1244" y="379" width="164" height="64" rx="5" />
+    <rect x="1420" y="379" width="164" height="64" rx="5" />
+  </g>
+  <g fill="none" stroke="#8b613c" stroke-width="1.8" opacity="0.65">
+    <rect x="12" y="379" width="164" height="64" rx="5" />
+    <rect x="188" y="379" width="164" height="64" rx="5" />
+    <rect x="364" y="379" width="164" height="64" rx="5" />
+    <rect x="540" y="379" width="164" height="64" rx="5" />
+    <rect x="716" y="379" width="164" height="64" rx="5" />
+    <rect x="892" y="379" width="164" height="64" rx="5" />
+    <rect x="1068" y="379" width="164" height="64" rx="5" />
+    <rect x="1244" y="379" width="164" height="64" rx="5" />
+    <rect x="1420" y="379" width="164" height="64" rx="5" />
+  </g>
+  <g fill="#ffffff" opacity="0.07">
+    <rect x="12" y="379" width="164" height="3" rx="1.5" />
+    <rect x="188" y="379" width="164" height="3" rx="1.5" />
+    <rect x="364" y="379" width="164" height="3" rx="1.5" />
+    <rect x="540" y="379" width="164" height="3" rx="1.5" />
+    <rect x="716" y="379" width="164" height="3" rx="1.5" />
+    <rect x="892" y="379" width="164" height="3" rx="1.5" />
+    <rect x="1068" y="379" width="164" height="3" rx="1.5" />
+    <rect x="1244" y="379" width="164" height="3" rx="1.5" />
+    <rect x="1420" y="379" width="164" height="3" rx="1.5" />
+  </g>
+
+  <!-- skirting -->
+  <rect x="0" y="452" width="1600" height="14" fill="#33200f" />
+  <rect x="0" y="452" width="1600" height="3" fill="#6b4a2a" opacity="0.8" />
+  </g>
+
+  <!-- carpet — drawn outside the compressed wall group, so it starts exactly
+       at the new wall/floor junction (local y 334) and runs to the foot of the
+       frame. The floor therefore claims the majority of the frame and every
+       bench stands on the carpet rather than floating against the wainscot. -->
+  <rect x="0" y="334" width="1600" height="426" fill="url(#room-floor)" />
+  <rect x="0" y="334" width="1600" height="426" fill="url(#room-carpet)" />
+  <!-- a broad carpet border, and a warm pool in the well of the court -->
+  <rect x="7" y="341" width="1586" height="412" fill="none" stroke="#f0dcae" stroke-opacity="0.1" stroke-width="14" />
+  <rect x="19" y="353" width="1562" height="388" fill="none" stroke="#f0dcae" stroke-opacity="0.08" stroke-width="3" />
+  <ellipse cx="800" cy="560" rx="660" ry="250" fill="url(#room-pool)" opacity="0.55" />
+
+  <!-- the floor recedes: seams converge toward the bench -->
+  <g stroke="#000000" stroke-opacity="0.16" stroke-width="2">
+    <path d="M800 334 L-240 820" />
+    <path d="M800 334 L340 820" />
+    <path d="M800 334 L1260 820" />
+    <path d="M800 334 L1840 820" />
+  </g>
+  <g stroke="#ffffff" stroke-opacity="0.045" stroke-width="2">
+    <path d="M0 400 H1600" />
+    <path d="M0 480 H1600" />
+    <path d="M0 580 H1600" />
+    <path d="M0 680 H1600" />
+    <path d="M0 760 H1600" />
+  </g>
+
+  <!-- the aisle runner, lit from the bench end -->
+  <path d="M748 334 L852 334 L1120 760 L480 760 Z" fill="#ffffff" opacity="0.05" />
+  <path d="M748 334 L852 334 L1120 760 L480 760 Z" fill="none" stroke="#ffffff" stroke-opacity="0.05" stroke-width="2" />
+
+  <!-- contact shade where the wall meets the floor -->
+  <rect x="0" y="334" width="1600" height="52" fill="url(#room-contact)" />
+
+  <!-- lighting and vignette -->
+  <rect x="0" y="0" width="1600" height="760" fill="url(#room-glow)" />
+  <rect x="0" y="0" width="1600" height="760" fill="url(#room-vignette)" />
+</svg>
+{%- endmacro %}
+
+{# One piece of courtroom furniture: warm timber casework under an ivory
+   lacquer top with brass trim, drawn with a lit top surface, a panelled
+   front, a shaded side and a cast shadow.
+   `kind` is one of judge | table | witness | jury. #}
+{% macro bench_figure(kind) -%}
+{% if kind == 'judge' %}
+<svg viewBox="0 0 420 292" role="img" aria-label="Judge's bench" class="court-bench-svg">
+  <ellipse cx="210" cy="278" rx="200" ry="15" fill="url(#furn-shadow)" />
+  <!-- the dais the bench is raised upon -->
+  <path d="M60 246 H360 L386 266 H34 Z" fill="url(#furn-dais-top)" />
+  <path d="M34 266 H386 V278 H34 Z" fill="url(#furn-dais-face)" />
+  <path d="M34 266 H386 V269 H34 Z" fill="#b28048" opacity="0.5" />
+  <g stroke="#000" stroke-opacity="0.14" stroke-width="2">
+    <path d="M104 246 L28 266" /><path d="M316 246 L392 266" />
+  </g>
+  <!-- the backdrop screen: a pedimented panel carrying the scales -->
+  <path d="M96 42 L210 2 L324 42 Z" fill="url(#furn-front)" />
+  <path d="M96 42 L210 2 L324 42 Z" fill="none" stroke="#000" stroke-opacity="0.22" />
+  <path d="M116 38 L210 11 L304 38 Z" fill="url(#furn-in)" opacity="0.45" />
+  <rect x="96" y="40" width="228" height="122" rx="10" fill="url(#furn-front)" />
+  <rect x="96" y="40" width="228" height="122" rx="10" fill="none" stroke="#000" stroke-opacity="0.24" />
+  <rect x="110" y="54" width="200" height="94" rx="8" fill="url(#furn-in)" />
+  <rect x="110" y="54" width="200" height="94" rx="8" fill="none" stroke="#000" stroke-opacity="0.3" />
+  <rect x="110" y="54" width="200" height="3.5" rx="1.75" fill="#ffffff" opacity="0.16" />
+  <g transform="translate(210 101) scale(2.05)" fill="none" stroke="#dcbb7c" stroke-width="3.4"
+     stroke-linecap="round" stroke-linejoin="round" opacity="0.96">
+    <path d="M0 -24 V20" />
+    <path d="M-17 20 H17" />
+    <path d="M-27 -12 L27 -17" />
+    <path d="M-20 -12 l-9.5 16 a10 10 0 0 0 19 0 Z" />
+    <path d="M20 -17 l-9.5 16 a10 10 0 0 0 19 0 Z" />
+  </g>
+  <!-- the bench desk: a broad ivory top over a panelled apron -->
+  <path d="M72 158 H348 L380 186 H40 Z" fill="url(#furn-top)" />
+  <path d="M40 186 H380 V196 H40 Z" fill="url(#furn-brass)" />
+  <rect x="44" y="196" width="332" height="50" rx="6" fill="url(#furn-front)" />
+  <g fill="url(#furn-in)">
+    <rect x="62" y="205" width="88" height="32" rx="5" />
+    <rect x="166" y="205" width="88" height="32" rx="5" />
+    <rect x="270" y="205" width="88" height="32" rx="5" />
+  </g>
+  <g fill="none" stroke="#000" stroke-opacity="0.22">
+    <rect x="62" y="205" width="88" height="32" rx="5" />
+    <rect x="166" y="205" width="88" height="32" rx="5" />
+    <rect x="270" y="205" width="88" height="32" rx="5" />
+  </g>
+  <path d="M40 186 L44 196 V246 L40 252 Z" fill="url(#furn-side)" />
+  <path d="M380 186 L376 196 V246 L380 252 Z" fill="url(#furn-side)" />
+  <rect x="44" y="196" width="332" height="3.5" rx="1.75" fill="#ffffff" opacity="0.55" />
+  <!-- a brass nameplate and the gavel -->
+  <rect x="180" y="198" width="60" height="12" rx="3" fill="url(#furn-brass)" />
+  <rect x="182" y="200" width="56" height="3" rx="1.5" fill="#ffffff" opacity="0.4" />
+  <g transform="translate(334 172) rotate(-12)">
+    <rect x="-26" y="-6" width="30" height="12" rx="3" fill="url(#furn-wood)" />
+    <rect x="3" y="-2.5" width="38" height="5" rx="2.5" fill="url(#furn-wood)" />
+  </g>
+</svg>
+{% elif kind == 'table' %}
+<svg viewBox="0 0 308 194" role="img" aria-label="Counsel table" class="court-bench-svg">
+  <ellipse cx="154" cy="184" rx="142" ry="12" fill="url(#furn-shadow)" />
+  <path d="M52 84 H256 L284 114 H24 Z" fill="url(#furn-top)" />
+  <path d="M24 114 H284 V124 H24 Z" fill="url(#furn-brass)" />
+  <rect x="28" y="124" width="252" height="46" rx="5" fill="url(#furn-front)" />
+  <g fill="url(#furn-in)">
+    <rect x="42" y="133" width="70" height="28" rx="4" />
+    <rect x="119" y="133" width="70" height="28" rx="4" />
+    <rect x="196" y="133" width="70" height="28" rx="4" />
+  </g>
+  <g fill="none" stroke="#000" stroke-opacity="0.2">
+    <rect x="42" y="133" width="70" height="28" rx="4" />
+    <rect x="119" y="133" width="70" height="28" rx="4" />
+    <rect x="196" y="133" width="70" height="28" rx="4" />
+  </g>
+  <path d="M24 114 L28 124 V170 L24 178 Z" fill="url(#furn-side)" />
+  <path d="M284 114 L280 124 V170 L284 178 Z" fill="url(#furn-side)" />
+  <rect x="42" y="172" width="16" height="12" rx="3" fill="#2c1a0c" />
+  <rect x="250" y="172" width="16" height="12" rx="3" fill="#2c1a0c" />
+  <rect x="28" y="124" width="252" height="3.5" rx="1.75" fill="#ffffff" opacity="0.55" />
+  <!-- papers, a bundle of files and a pen on the desk -->
+  <g transform="translate(74 78) rotate(-6)">
+    <rect x="0" y="0" width="64" height="40" rx="2" fill="#fdfcf6" />
+    <g stroke="#cfc9b8" stroke-width="1.6">
+      <path d="M8 11 H55" /><path d="M8 19 H55" /><path d="M8 27 H38" />
+    </g>
+  </g>
+  <g transform="translate(150 80) rotate(5)">
+    <rect x="0" y="0" width="58" height="34" rx="2" fill="#faf8f0" />
+    <g stroke="#d2ccbb" stroke-width="1.6">
+      <path d="M8 10 H49" /><path d="M8 18 H49" /><path d="M8 26 H34" />
+    </g>
+  </g>
+  <g transform="translate(214 84) rotate(-3)">
+    <rect x="0" y="0" width="52" height="30" rx="2" fill="#e9e4d6" />
+    <rect x="0" y="0" width="52" height="6" rx="2" fill="#b6552f" />
+  </g>
+  <rect x="128" y="86" width="38" height="3.4" rx="1.7" fill="#c9a24f" transform="rotate(-8 147 88)" />
+</svg>
+{% elif kind == 'witness' %}
+<svg viewBox="0 0 200 244" role="img" aria-label="Witness stand" class="court-bench-svg">
+  <ellipse cx="100" cy="228" rx="88" ry="12" fill="url(#furn-shadow)" />
+  <rect x="34" y="46" width="132" height="170" rx="8" fill="url(#furn-front)" />
+  <rect x="34" y="46" width="132" height="170" rx="8" fill="none" stroke="#000" stroke-opacity="0.22" />
+  <rect x="34" y="46" width="132" height="4" rx="2" fill="#ffffff" opacity="0.08" />
+  <path d="M30 66 H170 L188 94 H12 Z" fill="url(#furn-top)" />
+  <path d="M12 94 H188 V104 H12 Z" fill="url(#furn-brass)" />
+  <g fill="url(#furn-in)">
+    <rect x="50" y="114" width="100" height="30" rx="5" />
+    <rect x="50" y="152" width="100" height="40" rx="5" />
+  </g>
+  <g fill="none" stroke="#000" stroke-opacity="0.22">
+    <rect x="50" y="114" width="100" height="30" rx="5" />
+    <rect x="50" y="152" width="100" height="40" rx="5" />
+  </g>
+  <path d="M12 94 L18 104 V204 L12 212 Z" fill="url(#furn-side)" />
+  <path d="M188 94 L182 104 V204 L188 212 Z" fill="url(#furn-side)" />
+  <rect x="18" y="104" width="164" height="3.5" rx="1.75" fill="#ffffff" opacity="0.5" />
+  <rect x="30" y="206" width="140" height="12" rx="4" fill="#2c1a0c" />
+  <!-- a book on the ledge and a gooseneck microphone -->
+  <rect x="52" y="62" width="40" height="26" rx="2" fill="#7c2f2c" transform="rotate(-4 72 75)" />
+  <rect x="55" y="65" width="34" height="2.5" rx="1.25" fill="#f4e6c8" transform="rotate(-4 72 75)" />
+  <g stroke="#9a958c" stroke-width="3.2" fill="none" stroke-linecap="round">
+    <path d="M142 84 L142 46" />
+    <path d="M142 46 q0 -14 -13 -14" />
+  </g>
+  <circle cx="127" cy="32" r="5.5" fill="#3c3a35" />
+  <circle cx="142" cy="84" r="3.5" fill="#6f6a62" />
+</svg>
+{% elif kind == 'jury' %}
+<svg viewBox="0 0 400 214" role="img" aria-label="Jury box" class="court-bench-svg">
+  <ellipse cx="200" cy="200" rx="188" ry="12" fill="url(#furn-shadow)" />
+  <!-- the panelled well -->
+  <rect x="26" y="14" width="348" height="112" rx="10" fill="url(#jur-back)" />
+  <rect x="26" y="14" width="348" height="112" rx="10" fill="none" stroke="#000" stroke-opacity="0.3" />
+  <rect x="26" y="14" width="348" height="4" rx="2" fill="#ffffff" opacity="0.09" />
+  <!-- the jurors, seated in low relief behind the rail -->
+  <g fill="url(#jur-figure)">
+    <g><circle cx="66" cy="58" r="12" /><path d="M44 104 A22 22 0 0 1 88 104 Z" /></g>
+    <g><circle cx="120" cy="58" r="12" /><path d="M98 104 A22 22 0 0 1 142 104 Z" /></g>
+    <g><circle cx="174" cy="58" r="12" /><path d="M152 104 A22 22 0 0 1 196 104 Z" /></g>
+    <g><circle cx="228" cy="58" r="12" /><path d="M206 104 A22 22 0 0 1 250 104 Z" /></g>
+    <g><circle cx="282" cy="58" r="12" /><path d="M260 104 A22 22 0 0 1 304 104 Z" /></g>
+    <g><circle cx="336" cy="58" r="12" /><path d="M314 104 A22 22 0 0 1 358 104 Z" /></g>
+  </g>
+  <g fill="#ffffff" opacity="0.06">
+    <circle cx="62" cy="54" r="3" /><circle cx="116" cy="54" r="3" /><circle cx="170" cy="54" r="3" />
+    <circle cx="224" cy="54" r="3" /><circle cx="278" cy="54" r="3" /><circle cx="332" cy="54" r="3" />
+  </g>
+  <!-- the jury rail -->
+  <path d="M22 106 H378 L396 128 H4 Z" fill="url(#furn-top)" />
+  <path d="M4 128 H396 V137 H4 Z" fill="url(#furn-brass)" />
+  <rect x="8" y="137" width="384" height="50" rx="6" fill="url(#furn-front)" />
+  <g fill="url(#furn-in)">
+    <rect x="26" y="146" width="170" height="32" rx="5" />
+    <rect x="204" y="146" width="170" height="32" rx="5" />
+  </g>
+  <g fill="none" stroke="#000" stroke-opacity="0.2">
+    <rect x="26" y="146" width="170" height="32" rx="5" />
+    <rect x="204" y="146" width="170" height="32" rx="5" />
+  </g>
+  <path d="M4 128 L8 137 V187 L4 193 Z" fill="url(#furn-side)" />
+  <path d="M396 128 L392 137 V187 L396 193 Z" fill="url(#furn-side)" />
+  <rect x="8" y="137" width="384" height="3.5" rx="1.75" fill="#ffffff" opacity="0.5" />
+</svg>
+{% endif %}
+{%- endmacro %}
+
 {% block content %}
 
 <div class="flex h-dvh flex-col overflow-hidden" data-courtroom-root>
@@ -89,22 +618,18 @@
         </span>
         <span data-fallback-badge class="{{ badge_cls('caution', 'max-w-[14rem] truncate') }}{{ '' if notice else ' hidden' }}">Fallback used</span>
       </div>
-
-      <button type="button" data-drawer-open="left" class="{{ btn('quiet', 'sm', 'lg:hidden') }}">Case</button>
-      <button type="button" data-drawer-open="right" class="{{ btn('quiet', 'sm', 'lg:hidden') }}">Session</button>
     </div>
   </header>
 
   {# Workspace -------------------------------------------------------- #}
-  <div class="relative flex min-h-0 flex-1 lg:grid lg:grid-cols-[19rem_minmax(0,1fr)_21rem]">
+  <div class="relative flex min-h-0 flex-1">
 
-    {# Left panel ---------------------------------------------------- #}
-    <div class="fixed inset-0 z-40 hidden bg-[color-mix(in_oklab,var(--surface-page)_55%,#000)] backdrop-blur-sm lg:hidden" data-drawer-backdrop="left" hidden aria-hidden="true"></div>
-    <aside aria-label="Case and bench" data-drawer="left"
-           class="z-50 flex min-h-0 flex-col border-hairline bg-[var(--surface-glass-strong)] backdrop-blur-2xl fixed inset-y-0 w-[88%] max-w-sm transition-transform duration-300 ease-[var(--ease-out-soft)] left-0 border-r -translate-x-full lg:static lg:z-auto lg:w-auto lg:max-w-none lg:translate-x-0 lg:shadow-none">
-      <div class="flex items-center justify-between border-b border-hairline px-4 py-3 lg:hidden">
+    {# Case panel — floats out of the way until the dock calls for it --- #}
+    <aside aria-label="Case and bench" data-drawer="left" id="courtroom-panel-left" aria-hidden="true"
+           class="fixed bottom-[3.5rem] right-4 z-40 flex min-h-0 w-[min(23rem,calc(100vw-2rem))] max-h-[min(70vh,calc(100dvh-8rem))] flex-col overflow-hidden rounded-2xl border border-hairline bg-[var(--surface-glass-strong)] shadow-[var(--shadow-lifted)] backdrop-blur-2xl">
+      <div class="flex items-center justify-between border-b border-hairline px-4 py-3">
         <span class="text-[0.72rem] font-semibold uppercase tracking-[0.16em] text-tertiary">Case and bench</span>
-        <button type="button" data-drawer-close class="{{ btn('ghost', 'icon') }}" aria-label="Close panel">{{ icon('close', 'size-4') }}</button>
+        <button type="button" data-drawer-close class="{{ btn('ghost', 'sm') }}" aria-label="Close panel">{{ icon('close', 'size-4') }}</button>
       </div>
       <div class="min-h-0 flex-1 overflow-y-auto p-4 lg:p-5">
         <div class="reveal flex flex-col gap-6" data-reveal data-variant="up">
@@ -201,14 +726,119 @@
     </aside>
 
     {# Centre column ------------------------------------------------- #}
-    <section aria-label="Courtroom" class="flex min-h-0 flex-1 flex-col border-hairline lg:border-x">
+    {# `min-w-0` keeps the column from being widened past the viewport by the
+       header's non-wrapping speaker label and controls; `relative` is the
+       anchor for the floating composer pinned to its foot. #}
+    <section aria-label="Courtroom" class="relative flex min-h-0 min-w-0 flex-1 flex-col border-hairline lg:border-x">
       <div class="flex items-center gap-3 border-b border-hairline px-4 py-2.5">
         <span data-speaker-dot class="size-2 shrink-0 rounded-full bg-[var(--text-tertiary)]" aria-hidden="true"></span>
         <span data-speaker-label class="min-w-0 flex-1 truncate text-[0.84rem] font-medium text-primary">Ready when you are</span>
         <button type="button" data-interrupt class="{{ btn('ghost', 'sm', 'hidden') }}">Interrupt</button>
+        <div role="group" aria-label="Courtroom view" data-view-toggle class="flex shrink-0 items-center gap-0.5 rounded-full border border-hairline bg-[var(--surface-glass-subtle)] p-0.5 backdrop-blur-xl">
+          <button type="button" data-view-btn="stage" aria-pressed="false" class="rounded-full px-3 py-1 text-[0.75rem] font-medium transition-colors duration-200 text-tertiary hover:text-secondary">Courtroom</button>
+          <button type="button" data-view-btn="transcript" aria-pressed="false" class="rounded-full px-3 py-1 text-[0.75rem] font-medium transition-colors duration-200 text-tertiary hover:text-secondary">Transcript</button>
+        </div>
       </div>
 
-      <div data-conversation-scroll class="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
+      <div class="relative flex min-h-0 flex-1 flex-col">
+
+        {# The courtroom stage — labelled benches, a blue conversation panel
+           beside each one, and floating cards that trail the latest word. #}
+        <div data-stage-view class="relative min-h-0 flex-1 overflow-y-auto">
+          <div class="court-stage" data-court-stage>
+            {{ court_room() }}
+            <svg class="pointer-events-none absolute size-0" aria-hidden="true">{{ court_bench_defs() }}</svg>
+
+            {# Judicial bench — its statement panel sits above it. #}
+            <div class="court-row court-row-bench">
+              <div class="court-panel court-panel-bench" data-panel="bench">
+                <div class="court-panel-head">
+                  <span class="court-panel-title">Judicial Bench</span>
+                  <span class="court-panel-meta" data-panel-meta="bench">Awaiting submissions</span>
+                </div>
+                <div class="court-panel-body" data-panel-list="bench"></div>
+              </div>
+            </div>
+
+            {# Back row — jury box, the bench itself, the witness stand. #}
+            <div class="court-row court-row-back">
+              <div class="court-spot court-spot-jury">
+                {{ bench_figure('jury') }}
+                <span class="bench-label">Jury Box</span>
+              </div>
+              <div class="court-spot court-spot-judge">
+                {{ bench_figure('judge') }}
+                <span class="bench-label">{{ icon('gavel', 'size-3.5') }} Judge’s Bench</span>
+                {# The bench's floating card trails its most recent statement,
+                   hanging into the well of the court below the bench. #}
+                <div class="court-card" data-card="bench">
+                  <span class="court-card-name" data-card-name="bench"></span>
+                  <p class="court-card-text" data-card-text="bench"></p>
+                </div>
+              </div>
+              <div class="court-spot court-spot-witness">
+                {{ bench_figure('witness') }}
+                <span class="bench-label">Witness Stand</span>
+              </div>
+            </div>
+
+            {# Start prompt — held until counsel opens the session. It sits in
+               its own band in the well of the court, below the back row and
+               clear of the counsel tables. #}
+            <div class="court-stage-welcome" data-stage-welcome>
+              <span class="text-[0.82rem] text-secondary">
+                You appear as <strong class="font-semibold text-primary">{{ ROLE_LABELS[config.userRole] }}</strong>
+                {{ 'before the' if judge_side_role else 'against' }}
+                <strong class="font-semibold text-primary">{{ AI_ROLE_LABELS[config.aiRole] }}</strong>.
+              </span>
+              <button type="button" data-start class="{{ btn('primary', 'sm') }}">
+                {{ icon('play', 'size-4') }} Start the session
+              </button>
+            </div>
+
+            {# Front row — the two counsel tables, each flanked by its panel. #}
+            <div class="court-row court-row-front">
+              <div class="court-group court-group-left">
+                <div class="court-panel court-panel-side" data-panel="left">
+                  <div class="court-panel-head">
+                    <span class="court-panel-title">{{ ROLE_LABELS[config.userRole] }}</span>
+                    <span class="court-panel-meta" data-panel-meta="left">You</span>
+                  </div>
+                  <div class="court-panel-body" data-panel-list="left"></div>
+                </div>
+                <div class="court-spot court-spot-table">
+                  {{ bench_figure('table') }}
+                  <span class="bench-label">{{ ROLE_LABELS[config.userRole] }} · You</span>
+                </div>
+                <div class="court-card" data-card="left">
+                  <span class="court-card-name" data-card-name="left"></span>
+                  <p class="court-card-text" data-card-text="left"></p>
+                </div>
+              </div>
+              <div class="court-group court-group-right">
+                <div class="court-panel court-panel-side" data-panel="right">
+                  <div class="court-panel-head">
+                    <span class="court-panel-title">{{ ROLE_LABELS[other_role] }}</span>
+                    <span class="court-panel-meta" data-panel-meta="right">{{ AI_ROLE_LABELS[config.aiRole] }}</span>
+                  </div>
+                  <div class="court-panel-body" data-panel-list="right"></div>
+                </div>
+                <div class="court-spot court-spot-table">
+                  {{ bench_figure('table') }}
+                  <span class="bench-label">{{ ROLE_LABELS[other_role] }}</span>
+                </div>
+                <div class="court-card" data-card="right">
+                  <span class="court-card-name" data-card-name="right"></span>
+                  <p class="court-card-text" data-card-text="right"></p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {# Transcript view — the same session, in order. The generous bottom
+           padding lets the last turn scroll clear of the floating composer. #}
+        <div data-conversation-scroll class="min-h-0 flex-1 overflow-y-auto px-4 pb-64 pt-5 sm:px-6 lg:pb-48">
         <div data-conversation-inner class="mx-auto flex w-full max-w-3xl flex-col gap-5">
           <div class="reveal" data-welcome data-reveal data-variant="up">
             <div class="glass sheen relative flex flex-col gap-4 rounded-2xl p-5">
@@ -246,76 +876,77 @@
 
           <p class="hidden pl-11 text-[0.85rem] italic text-tertiary" data-interim>“<span data-interim-text></span>”</p>
         </div>
-      </div>
-
-      {# Banners ------------------------------------------------------ #}
-      <div class="flex flex-col gap-2 px-4 pt-2 sm:px-6">
-        <div data-demo-notice class="{{ notice_cls('caution') }}{{ '' if notice else ' hidden' }}">
-          <span class="mt-0.5 shrink-0">{{ icon('sparkle', 'size-4') }}</span>
-          <span class="text-pretty"><strong class="font-semibold">Demo mode.</strong> <span data-demo-notice-text>{{ notice or '' }}</span></span>
-        </div>
-        <div class="hidden" data-error-banner><div class="{{ notice_cls('critical') }}"><span class="text-pretty" data-error-text></span></div></div>
-        <div class="hidden" data-voice-error-banner><div class="{{ notice_cls('caution') }}"><span class="text-pretty" data-voice-error-text></span></div></div>
-        <div class="hidden" data-voice-unsupported>
-          <div class="{{ notice_cls('caution') }}">
-            <span class="mt-0.5 shrink-0">{{ icon('mic-off', 'size-4') }}</span>
-            <span class="text-pretty">This browser does not support speech recognition, so voice input is off. You can type every submission — the session works fully.</span>
-          </div>
-        </div>
-        <div class="hidden" data-camera-unsupported>
-          <div class="{{ notice_cls('caution') }}">
-            <span class="mt-0.5 shrink-0">{{ icon('camera-off', 'size-4') }}</span>
-            <span class="text-pretty">This browser does not expose a camera. Continue without it — every session can be completed with the camera off.</span>
-          </div>
         </div>
       </div>
 
-      {# Composer ----------------------------------------------------- #}
-      <div class="border-t border-hairline px-4 py-3 sm:px-6">
-        <div class="mx-auto flex w-full max-w-3xl flex-col gap-3">
-          <div class="{{ 'flex' if is_voice else 'hidden' }} items-center gap-3" data-voice-row>
-            <button type="button" data-mute class="{{ btn('secondary', 'icon') }}" aria-pressed="true" aria-label="Mute microphone" title="Mute">
+      {# Composer — a compact pill floating over the foot of the column,
+         with the standing notices stacked above it. ------------------- #}
+      <div class="court-composer">
+        <div class="court-composer-banners">
+          <div data-demo-notice class="{{ notice_cls('caution') }}{{ '' if notice else ' hidden' }}">
+            <span class="mt-0.5 shrink-0">{{ icon('sparkle', 'size-4') }}</span>
+            <span class="text-pretty"><strong class="font-semibold">Demo mode.</strong> <span data-demo-notice-text>{{ notice or '' }}</span></span>
+          </div>
+          <div class="hidden" data-error-banner><div class="{{ notice_cls('critical') }}"><span class="text-pretty" data-error-text></span></div></div>
+          <div class="hidden" data-voice-error-banner><div class="{{ notice_cls('caution') }}"><span class="text-pretty" data-voice-error-text></span></div></div>
+          <div class="hidden" data-voice-unsupported>
+            <div class="{{ notice_cls('caution') }}">
+              <span class="mt-0.5 shrink-0">{{ icon('mic-off', 'size-4') }}</span>
+              <span class="text-pretty">This browser does not support speech recognition, so voice input is off. You can type every submission — the session works fully.</span>
+            </div>
+          </div>
+          <div class="hidden" data-camera-unsupported>
+            <div class="{{ notice_cls('caution') }}">
+              <span class="mt-0.5 shrink-0">{{ icon('camera-off', 'size-4') }}</span>
+              <span class="text-pretty">This browser does not expose a camera. Continue without it — every session can be completed with the camera off.</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="court-composer-pill">
+          <div class="{{ 'flex' if is_voice else 'hidden' }} court-composer-voice" data-voice-row>
+            <button type="button" data-mute class="{{ btn('ghost', 'icon-sm', 'shrink-0') }}" aria-pressed="true" aria-label="Mute microphone" title="Mute">
               <span data-icon="mic">{{ icon('mic', 'size-[18px]') }}</span>
               <span data-icon="mic-off" class="hidden">{{ icon('mic-off', 'size-[18px]') }}</span>
             </button>
 
-            <div class="flex min-w-0 flex-1 items-center gap-3">
-              <div data-waveform class="flex h-10 items-center justify-center gap-[3px] min-w-0 flex-1" aria-hidden="true"></div>
-              <span data-voice-status class="hidden shrink-0 text-[0.72rem] text-tertiary sm:inline">Mic off until you start</span>
+            <div class="court-composer-wave">
+              <div data-waveform class="court-composer-waveform" aria-hidden="true"></div>
+              <span data-voice-status class="court-composer-status hidden sm:inline">Mic off until you start</span>
             </div>
 
-            <button type="button" data-replay class="{{ btn('ghost', 'icon') }}" aria-label="Replay the last turn" title="Replay the last turn">
+            <button type="button" data-replay class="{{ btn('ghost', 'icon-sm', 'shrink-0') }}" aria-label="Replay the last turn" title="Replay the last turn">
               <span data-icon="volume">{{ icon('volume', 'size-[18px]') }}</span>
               <span data-icon="volume-off" class="hidden">{{ icon('volume-off', 'size-[18px]') }}</span>
             </button>
 
-            <button type="button" data-camera-toggle class="{{ 'inline-flex' if wants_camera else 'hidden' }} {{ btn('ghost', 'icon') }}" aria-pressed="{{ 'true' if (wants_camera and config.cameraEnabled) else 'false' }}" aria-label="Turn camera on" title="Camera off">
+            <button type="button" data-camera-toggle class="{{ 'inline-flex' if wants_camera else 'hidden' }} {{ btn('ghost', 'icon-sm', 'shrink-0') }}" aria-pressed="{{ 'true' if (wants_camera and config.cameraEnabled) else 'false' }}" aria-label="Turn camera on" title="Camera off">
               <span data-icon="camera">{{ icon('camera', 'size-[18px]') }}</span>
               <span data-icon="camera-off" class="hidden">{{ icon('camera-off', 'size-[18px]') }}</span>
             </button>
           </div>
 
-          <div class="flex items-end gap-2">
+          <div class="court-composer-field">
             <label for="courtroom-input" class="sr-only">Your submission</label>
             <textarea id="courtroom-input" rows="1" data-input
                       placeholder="{{ 'Speak, or type your submission here…' if is_voice else 'Type your submission here…' }}"
-                      class="{{ CONTROL }} max-h-40 min-h-[2.75rem] flex-1 resize-none py-3"></textarea>
-            <button type="button" data-send class="{{ btn('primary', 'icon') }}" aria-label="Send submission" title="Send" disabled>
+                      class="court-composer-input"></textarea>
+            <button type="button" data-send class="{{ btn('primary', 'icon-sm', 'shrink-0') }}" aria-label="Send submission" title="Send" disabled>
               {{ icon('gavel', 'size-[18px]') }}
             </button>
           </div>
-          <p class="text-[0.72rem] text-tertiary" data-composer-hint>{{ 'Speak and your submission is sent automatically the moment you pause. You can also type. Benchroom never uploads your microphone audio or video.' if is_voice else 'Enter sends · Shift+Enter adds a line. Benchroom never uploads your microphone audio or video.' }}</p>
+
+          <p class="court-composer-hint" data-composer-hint>{{ 'Speak and your submission is sent automatically the moment you pause. You can also type. Benchroom never uploads your microphone audio or video.' if is_voice else 'Enter sends · Shift+Enter adds a line. Benchroom never uploads your microphone audio or video.' }}</p>
         </div>
       </div>
     </section>
 
-    {# Right panel --------------------------------------------------- #}
-    <div class="fixed inset-0 z-40 hidden bg-[color-mix(in_oklab,var(--surface-page)_55%,#000)] backdrop-blur-sm lg:hidden" data-drawer-backdrop="right" hidden aria-hidden="true"></div>
-    <aside aria-label="Session" data-drawer="right"
-           class="z-50 flex min-h-0 flex-col border-hairline bg-[var(--surface-glass-strong)] backdrop-blur-2xl fixed inset-y-0 w-[88%] max-w-sm transition-transform duration-300 ease-[var(--ease-out-soft)] right-0 border-l translate-x-full lg:static lg:z-auto lg:w-auto lg:max-w-none lg:translate-x-0 lg:shadow-none">
-      <div class="flex items-center justify-between border-b border-hairline px-4 py-3 lg:hidden">
+    {# Session panel — same dock, same behaviour --------------------- #}
+    <aside aria-label="Session" data-drawer="right" id="courtroom-panel-right" aria-hidden="true"
+           class="fixed bottom-[3.5rem] right-4 z-40 flex min-h-0 w-[min(23rem,calc(100vw-2rem))] max-h-[min(70vh,calc(100dvh-8rem))] flex-col overflow-hidden rounded-2xl border border-hairline bg-[var(--surface-glass-strong)] shadow-[var(--shadow-lifted)] backdrop-blur-2xl">
+      <div class="flex items-center justify-between border-b border-hairline px-4 py-3">
         <span class="text-[0.72rem] font-semibold uppercase tracking-[0.16em] text-tertiary">Session</span>
-        <button type="button" data-drawer-close class="{{ btn('ghost', 'icon') }}" aria-label="Close panel">{{ icon('close', 'size-4') }}</button>
+        <button type="button" data-drawer-close class="{{ btn('ghost', 'sm') }}" aria-label="Close panel">{{ icon('close', 'size-4') }}</button>
       </div>
       <div class="min-h-0 flex-1 overflow-y-auto p-4 lg:p-5">
         <div class="reveal flex flex-col gap-6" data-reveal data-variant="up">
@@ -441,6 +1072,19 @@
         </div>
       </div>
     </aside>
+  </div>
+
+  {# Dock — the case and session panels live here, collapsed into two
+     capsules in the lower-right corner until counsel asks for them. --- #}
+  <div class="fixed bottom-4 right-4 z-40 flex items-center gap-2" data-dock>
+    <button type="button" data-drawer-open="left" aria-expanded="false" aria-controls="courtroom-panel-left"
+            class="{{ btn('glass', 'sm', 'pl-2.5') }}">
+      {{ icon('scales', 'size-4') }} Case
+    </button>
+    <button type="button" data-drawer-open="right" aria-expanded="false" aria-controls="courtroom-panel-right"
+            class="{{ btn('glass', 'sm', 'pl-2.5') }}">
+      {{ icon('clock', 'size-4') }} Session
+    </button>
   </div>
 
   {# Courtroom brief — the note that greets counsel on entry ------- #}
